@@ -9,6 +9,7 @@ import { useI18n, type TKey } from "@/lib/i18n";
 import { ACCENTS, useTheme, ZOOM, type Backdrop, type Density, type NavTone, type ThemeMode } from "@/lib/theme";
 import { useAsync } from "@/lib/useAsync";
 import { RecognitionSettings } from "./Recognition";
+import { useNavPrefs } from "@/lib/navprefs";
 import { NavSettings } from "./NavSettings";
 import { startTour } from "@/components/shell/Tour";
 import { LicenseCard } from "@/components/shell/LicenseGate";
@@ -20,6 +21,7 @@ export function SettingsPage() {
   const confirm = useConfirm();
   const { mode, setMode, accent, setAccent, motion, setMotion, density, setDensity, zoom, setZoom, navTone, setNavTone, backdrop, setBackdrop, perf, setPerf, lite } = useTheme();
   const toast = useToast();
+  const nav = useNavPrefs();
   const info = useAsync(() => api.systemInfo(), []);
   const backups = useAsync(() => api.backup.list(), []);
   const logs = useAsync(() => api.logs(30), []);
@@ -83,7 +85,7 @@ export function SettingsPage() {
                 {zoom !== 1 && <Button size="sm" variant="ghost" onClick={() => setZoom(1)}>{t("kb.zoomReset")}</Button>}
               </div>
             </Field>
-            <Field label={t("ui.navTone")}>
+            <Field label={t("ui.navTone")} hint={nav.prefs.position === "bottom" ? t("ui.navTone.dock") : undefined}>
               <div role="radiogroup" className="flex flex-wrap gap-2">
                 {(["dark", "light", "accent"] as NavTone[]).map((v) => (
                   <button key={v} type="button" role="radio" aria-checked={navTone === v} onClick={() => setNavTone(v)}
@@ -132,6 +134,7 @@ export function SettingsPage() {
           <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2.5 p-5 text-sm">
             {info.data ? (
               <>
+                <dt className="text-muted">UniOMR</dt><dd dir="ltr" className="text-start"><span className="tabular">v{__APP_VERSION__}</span> · Designed by Eng. Ali Ahmed Ali</dd>
                 <dt className="text-muted">{t("set.dataDir")}</dt><dd dir="ltr" className="break-all text-start text-xs">{info.data.data_dir}</dd>
                 <dt className="text-muted">{t("set.database")}</dt><dd dir="ltr" className="break-all text-start text-xs">{info.data.database}</dd>
                 <dt className="text-muted">{t("set.engine")}</dt><dd className="tabular">{info.data.engine_version}</dd>

@@ -18,7 +18,7 @@ The values live in `app/src/index.css`. Use the tokens, not hex values.
 | `gold` | `#f0c869` | same | "you are here", and the count waiting for you |
 | `warning` | `#8a5a0c` | `#efc05f` | needs attention |
 
-- Gold is only for the navigation. It is not a decoration for cards or buttons.
+- Gold is only for the navigation (and a few glyphs in the dock). It is not a decoration for cards or buttons.
 - The user can pick another ink (blue, orange, graphite). Each has its own
   navigation colour and the neutral greys.
 - Text has at least 4.5:1 contrast, outlines of fields and bubbles 3:1.
@@ -28,6 +28,15 @@ The values live in `app/src/index.css`. Use the tokens, not hex values.
 A choice is made as on paper: the bubble of the chosen option is shaded
 (`Segmented`, `.u-bubble`). An exam's progress is a row of four bubbles
 (`ExamSteps`). Use a bubble only for "one of these" or "this step is done".
+
+## The dock
+
+At the bottom, the navigation is a macOS-style dock (`shell/Dock.tsx`): neutral
+glass that follows the light or dark theme, with one app tile per page. This is
+the only place where pages have their own colours. Tiles are evenly spaced and
+carry no text; the name floats above the tile under the pointer. Tiles grow from
+their foot, and the spot under the pointer never moves. Lite mode has no blur
+and no growing.
 
 ## Type
 

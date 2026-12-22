@@ -2,7 +2,7 @@ import {
   BarChart3, Building2, ClipboardList, FileText, LayoutDashboard, LayoutTemplate, ArrowDownCircle, Moon, PenTool,
   RefreshCw, ScanLine, Search, Settings, Sun, Pin, ChevronsLeft, Minimize2, Check, Hand, Minus, Plus,
 } from "lucide-react";
-import { calmMotion, liteMode } from "@/lib/perf";
+import { calmMotion } from "@/lib/perf";
 import { offsetWithin, useArrangeDrag, useExitArrange, useFlip, useLongPress } from "@/lib/arrange";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentType, type PointerEvent as RPointerEvent } from "react";
 import { api } from "@/lib/engine";
@@ -11,6 +11,7 @@ import { NAV_WIDTH, useNavPrefs, type NavPrefs } from "@/lib/navprefs";
 import { useAvailableUpdate } from "@/lib/updates";
 import { BrandMark } from "@/components/BrandMark";
 import { cn } from "@/lib/utils";
+import { Dock } from "./Dock";
 import { customTitleBar, useTitleBar, WindowControls } from "./WindowControls";
 import { useTheme } from "@/lib/theme";
 
@@ -56,7 +57,7 @@ export function orderedNav(prefs: NavPrefs, includeHidden = false) {
 // --------------------------------------------------------------- live badges
 
 /** Papers waiting for review, refreshed every few seconds. */
-function useBadges() {
+export function useBadges() {
   const [b, setB] = useState<{ review: number; failed: number } | null>(null);
   useEffect(() => {
     let alive = true;
@@ -69,7 +70,7 @@ function useBadges() {
   return b;
 }
 
-function Badge({ n, mini }: { n: number; mini?: boolean }) {
+export function Badge({ n, mini }: { n: number; mini?: boolean }) {
   if (!n) return null;
   return (
     <span key={n} className={cn("u-badge-pulse tabular inline-flex min-w-[18px] items-center justify-center rounded-full bg-gold px-1.5 text-2xs font-bold leading-[18px] text-black",
@@ -78,7 +79,7 @@ function Badge({ n, mini }: { n: number; mini?: boolean }) {
 }
 
 /** The last exam opened, pinned in the navigation. */
-function usePinned() {
+export function usePinned() {
   const { prefs, lastExam } = useNavPrefs();
   const [name, setName] = useState<string | null>(null);
   useEffect(() => {
@@ -98,7 +99,7 @@ function usePinned() {
 /** Long-press any page to arrange the navigation: icons jiggle, drag one
  *  over its neighbours to move it, the small button hides / shows it, and
  *  "Done", Escape or a click outside ends it. */
-function useNavArrange(ref: React.RefObject<HTMLElement | null>) {
+export function useNavArrange(ref: React.RefObject<HTMLElement | null>) {
   const { t } = useI18n();
   const { prefs, set, editing, setEditing } = useNavPrefs();
   const latest = useRef(prefs);
@@ -207,10 +208,10 @@ function AutoHide({ edge, enabled, children }: { edge: "start" | "end" | "top" |
   const show = () => { window.clearTimeout(timer.current); setOpen(true); };
   const hide = () => { window.clearTimeout(timer.current); timer.current = window.setTimeout(() => setOpen(false), 380); };
   const vertical = edge === "start" || edge === "end";
-  const hidden = vertical ? (edge === "start" ? "u-hide-start" : "u-hide-end") : edge === "top" ? "-translate-y-[110%]" : "translate-y-[130%]";
+  const hidden = vertical ? (edge === "start" ? "u-hide-start" : "u-hide-end") : edge === "top" ? "-translate-y-[110%]" : "translate-y-[140px]";
   return (
     <>
-      <div aria-hidden onPointerEnter={show}
+      <div aria-hidden onPointerEnter={show} onPointerLeave={hide}
         className={cn("fixed z-40", vertical ? "inset-y-0 w-2" : "inset-x-0 h-2", edge === "start" && "start-0", edge === "end" && "end-0", edge === "top" && "top-0", edge === "bottom" && "bottom-0")}>
         <span className={cn("absolute rounded-full bg-accent/60 transition-opacity duration-300", open ? "opacity-0" : "opacity-100",
           vertical ? "inset-y-1/3 w-[3px]" : "inset-x-1/3 h-[3px]", edge === "start" && "start-0", edge === "end" && "end-0", edge === "top" && "top-0", edge === "bottom" && "bottom-0")} />
@@ -218,7 +219,7 @@ function AutoHide({ edge, enabled, children }: { edge: "start" | "end" | "top" |
       <div onPointerEnter={show} onPointerLeave={hide}
         className={cn("fixed z-50 transition-transform duration-[420ms] ease-[var(--ease-out)]", vertical ? "inset-y-0 flex" : "inset-x-0",
           edge === "start" && "start-0", edge === "end" && "end-0", edge === "top" && "top-0", edge === "bottom" && "bottom-0",
-          open ? "translate-x-0 translate-y-0 shadow-2xl" : hidden)}>
+          open ? cn("translate-x-0 translate-y-0", edge !== "bottom" && "shadow-2xl") : hidden)}>
         {children}
       </div>
     </>
@@ -512,132 +513,6 @@ function TopBar({ active }: { active: string }) {
       </div>
       {ownControls && !rtl && <><span className="h-6 w-px shrink-0 bg-white/10" /><WindowControls /></>}
     </header>
-  );
-}
-
-// --------------------------------------------------------------- dock
-
-/** A floating dock at the bottom; icons grow as the pointer passes over
- *  them (closest grows most) and the open page has a dot under it. */
-function Dock({ active }: { active: string }) {
-  const { t } = useI18n();
-  const { prefs } = useNavPrefs();
-  const badges = useBadges();
-  const pinned = usePinned();
-  const update = useAvailableUpdate();
-  const labels = prefs.size === "full";
-  const dockRef = useRef<HTMLElement>(null);
-  const arr = useNavArrange(dockRef);
-  const groups = arr.groups;
-  // Magnification runs outside React and never changes the layout: the dock
-  // keeps one fixed size. Each icon grows with a transform (rising above the
-  // dock, like macOS) and the items beside it slide apart into room the row
-  // reserves on both sides, so nothing ever overlaps and nothing reflows.
-  const rowRef = useRef<HTMLDivElement>(null);
-  const items = useRef<{ el: HTMLElement; icon: HTMLElement | null; x: number; w: number }[]>([]);
-  const frame = useRef(0);
-  const pointer = useRef<number | null>(null);
-  const scale = useRef(new Map<HTMLElement, number>());
-  const [slack, setSlack] = useState(0);
-  const RADIUS = 140, PEAK = 0.36, ROOM = 1.3; // ROOM: extra space beside a grown icon
-  const bump = (d: number) => (d < RADIUS ? 1 + PEAK * (Math.cos((d / RADIUS) * Math.PI) + 1) / 2 : 1);
-  const measure = () => {
-    const row = rowRef.current;
-    // Only at rest: mid-animation the items are shifted and scaled.
-    if (!row || [...scale.current.values()].some((v) => v !== 1)) return;
-    items.current = [...row.querySelectorAll<HTMLElement>("[data-row]")].map((el) => {
-      const icon = el.querySelector<HTMLElement>("[data-mag]");
-      const r = (icon ?? el).getBoundingClientRect();
-      // Centres in viewport pixels (pointer space); widths in CSS pixels.
-      return { el, icon, x: r.left + r.width / 2, w: icon ? icon.offsetWidth : 0 };
-    });
-  };
-  // Room to reserve: the largest total growth any pointer position can cause.
-  useLayoutEffect(() => {
-    if (frame.current) return;
-    measure();
-    const icons = items.current.filter((c) => c.icon);
-    let most = 0;
-    for (let i = 0; i < icons.length; i++) {
-      for (const off of [0, 0.5]) {
-        const x = icons[i].x + off * ((icons[i + 1]?.x ?? icons[i].x) - icons[i].x);
-        let e = 0;
-        for (const c of icons) e += c.w * ROOM * (bump(Math.abs(x - c.x)) - 1);
-        most = Math.max(most, e);
-      }
-    }
-    setSlack(Math.ceil(most / 2) + 2);
-  });
-  const paint = () => {
-    frame.current = 0;
-    const x = pointer.current;
-    let moving = false;
-    const grow: number[] = [];
-    for (const c of items.current) {
-      if (!c.icon) { grow.push(0); continue; }
-      const target = x == null || arr.editing ? 1 : bump(Math.abs(x - c.x));
-      const now = scale.current.get(c.icon) ?? 1;
-      let next = now + (target - now) * 0.24;
-      if (Math.abs(target - next) < 0.002) next = target; else moving = true;
-      scale.current.set(c.icon, next);
-      c.icon.style.transform = next === 1 ? "" : `scale(${next.toFixed(4)})`;
-      grow.push(c.w * ROOM * (next - 1));
-    }
-    // Spread the items apart around the middle of the extra width.
-    const total = grow.reduce((a, b) => a + b, 0);
-    const dir = document.documentElement.dir === "rtl" ? -1 : 1;
-    let before = 0;
-    items.current.forEach((c, i) => {
-      const shift = (before + grow[i] / 2 - total / 2) * dir;
-      c.el.style.translate = Math.abs(shift) < 0.05 ? "" : `${shift.toFixed(2)}px 0`;
-      before += grow[i];
-    });
-    if (moving) frame.current = requestAnimationFrame(paint);
-  };
-  const schedule = () => { if (!frame.current) frame.current = requestAnimationFrame(paint); };
-  useEffect(() => () => cancelAnimationFrame(frame.current), []);
-  const icon = (key: string, href: string, label: string, Icon: ComponentType<{ className?: string }>, isActive: boolean, badge = 0, pin = false, group = "", i = 0) => {
-    return (
-      <a key={key} href={href} data-tour={key} title={label} aria-current={isActive ? "page" : undefined} data-row
-        data-flip={group ? key : undefined}
-        {...(group ? arr.bind(group, key) : {})}
-        className={cn("relative flex flex-col items-center rounded-2xl px-1 pb-3 pt-1", labels ? "gap-2.5" : "gap-1", group && arr.look(key, i))}>
-        {group && arr.ctrl(key, "-start-0.5")}
-        <span data-mag className={cn("u-dock-icon relative flex size-11 items-center justify-center rounded-2xl shadow-sm",
-          isActive ? "bg-accent text-accent-fg" : pin ? "u-dock-tile text-gold" : "u-dock-tile text-sidebar-fg")}>
-          <Icon className="size-5" />
-          <Badge n={badge} mini />
-        </span>
-        {labels && <span className="max-w-[72px] truncate text-2xs text-sidebar-muted" dir="auto">{label}</span>}
-        <span className={cn("absolute bottom-0 size-1 rounded-full bg-accent-on-dark transition-opacity duration-300", isActive ? "opacity-100" : "opacity-0")} />
-      </a>
-    );
-  };
-  return (
-    <div className="pointer-events-none fixed inset-x-0 bottom-3 z-40 flex justify-center">
-      <nav ref={dockRef} style={{ viewTransitionName: "nav-bottom" } as React.CSSProperties}
-        onPointerEnter={(e) => { if (liteMode() || e.pointerType === "touch") return; if (!frame.current) measure(); pointer.current = e.clientX; schedule(); }}
-        onPointerMove={(e) => { if (liteMode() || e.pointerType === "touch") return; pointer.current = e.clientX; schedule(); }}
-        onPointerLeave={() => { pointer.current = null; schedule(); }}
-        className="pointer-events-auto flex items-end gap-0.5 rounded-[22px] border border-white/10 bg-sidebar px-3 pt-2 shadow-2xl">
-        <div className="mb-2 me-2 flex flex-col justify-end self-stretch leading-none" title={`UniOMR v${__APP_VERSION__} — Designed by Eng. Ali Ahmed Ali`}>
-          <span className="font-display text-base font-semibold tracking-tight text-sidebar-strong">UniOMR</span>
-          <span className="tabular mt-1 text-2xs text-sidebar-muted" dir="ltr">v{__APP_VERSION__}</span>
-        </div>
-        <div ref={rowRef} className="flex items-end" style={{ paddingInline: slack }}>
-        {groups.map((g, gi) => (
-          <div key={g.group} className="flex items-end">
-            {gi > 0 && <span data-row className="mx-1.5 mb-3.5 h-8 w-px bg-white/10" />}
-            {g.items.map((it, i) => icon(it.key, `#/${it.key}`, t(it.label), it.icon, active === it.key, it.key === "scan" ? badges?.review ?? 0 : 0, false, g.group, i))}
-            {g.group === "nav.group.exams" && pinned && !arr.editing && icon("pinned", `#/scan/${pinned.id}`, pinned.name, Pin, false, 0, true)}
-          </div>
-        ))}
-        <span data-row className="mx-1.5 mb-3.5 h-8 w-px bg-white/10" />
-        {update && icon("update", "#/updates", t("upd.banner", { v: update }), ArrowDownCircle, false)}
-        </div>
-        <div className="mb-2.5 flex items-center gap-1">{arr.done}<ThemeToggle inline /></div>
-      </nav>
-    </div>
   );
 }
 

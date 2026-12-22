@@ -13,6 +13,7 @@ export function NavSettings() {
   const { t, lang } = useI18n();
   const { prefs, set, reset, setFocus } = useNavPrefs();
   const rtl = lang === "ar";
+  const dock = prefs.position === "bottom"; // tiles there are never without their icon: large or small
   // Right / left as the user sees them (start is the right in Arabic).
   const posOptions: { value: NavPosition; label: string }[] = [
     { value: rtl ? "start" : "end", label: t("nav.pos.right") },
@@ -32,7 +33,7 @@ export function NavSettings() {
           </Field>
           <Field label={t("nav.size")}>
             <Segmented<NavSize> value={prefs.size} onChange={(v) => set({ size: v })} options={[
-              { value: "full", label: t("nav.size.full") }, { value: "mini", label: t("nav.size.mini") }, { value: "auto", label: t("nav.size.auto") },
+              { value: "full", label: t(dock ? "nav.size.large" : "nav.size.full") }, { value: "mini", label: t(dock ? "nav.size.small" : "nav.size.mini") }, { value: "auto", label: t("nav.size.auto") },
             ]} />
           </Field>
           {(prefs.position === "start" || prefs.position === "end") && prefs.size !== "mini" && (
@@ -97,7 +98,7 @@ function Preview({ rtl }: { rtl: boolean }) {
   const bar = cn("absolute cursor-grab rounded-md bg-sidebar shadow-md transition-all duration-500 ease-[var(--ease-spring)] active:cursor-grabbing",
     auto && "opacity-40",
     edge === "left" && "inset-y-2 left-2", edge === "right" && "inset-y-2 right-2", edge === "top" && "inset-x-2 top-2 h-5",
-    edge === "bottom" && "bottom-2 left-1/2 h-7 w-[58%] -translate-x-1/2 rounded-xl");
+    edge === "bottom" && "bottom-2 left-1/2 h-7 w-[46%] -translate-x-1/2 rounded-[10px] border border-border-strong/50 bg-surface");
   return (
     <div className="flex flex-col gap-2">
       <div ref={box} className="relative h-[210px] w-full max-w-[440px] select-none overflow-hidden rounded-xl border border-border bg-canvas">
@@ -122,7 +123,8 @@ function Preview({ rtl }: { rtl: boolean }) {
           <div role="button" tabIndex={-1} title={t("nav.dragHint")} onPointerDown={start} className={cn(bar, "z-20")} style={vertical ? { width: thick } : undefined}>
             {vertical && !mini && <div className="mx-auto mt-2 flex w-[70%] flex-col gap-1.5">{[0, 1, 2, 3, 4].map((i) => <div key={i} className={cn("h-1.5 rounded-full", i === 1 ? "bg-accent" : "bg-white/25")} />)}</div>}
             {vertical && mini && <div className="mt-2 flex flex-col items-center gap-1.5">{[0, 1, 2, 3].map((i) => <div key={i} className={cn("size-1.5 rounded-full", i === 1 ? "bg-accent" : "bg-white/30")} />)}</div>}
-            {!vertical && <div className="flex h-full items-center justify-center gap-1.5">{[0, 1, 2, 3, 4, 5].map((i) => <div key={i} className={cn(edge === "bottom" ? "size-3 rounded-[5px]" : "h-1.5 w-5 rounded-full", i === 1 ? "bg-accent" : "bg-white/25")} />)}</div>}
+            {edge === "bottom" && <div className="flex h-full items-center justify-center gap-1.5">{["#176446", "#365694", "#a5660e", "#4648a0", "#1f63a8", "#a43830", "#57616b"].map((c) => <div key={c} className="size-4 rounded-[4px]" style={{ background: c }} />)}</div>}
+            {edge === "top" && <div className="flex h-full items-center justify-center gap-1.5">{[0, 1, 2, 3, 4, 5].map((i) => <div key={i} className={cn("h-1.5 w-5 rounded-full", i === 1 ? "bg-accent" : "bg-white/25")} />)}</div>}
           </div>
         )}
         {drag && (

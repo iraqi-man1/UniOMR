@@ -455,13 +455,47 @@ dialog.u-closing::backdrop { animation: u-fade 150ms ease-in reverse both; }
 .u-bd-dots { background-image: radial-gradient(color-mix(in srgb, var(--fg) 25%, transparent) 1px, transparent 1.3px); background-size: 6px 6px; }
 .u-bd-gradient { background-image: radial-gradient(circle at 85% 0%, color-mix(in srgb, var(--accent) 35%, transparent), transparent 70%); }
 
-/* Dock icons really change size (layout makes room, like the macOS dock);
-   --m is driven by a small spring in JS, so no CSS transition is needed. */
-/* Icons grow from their centre into room the dock keeps above and below them,
-   so a grown icon stays inside the dock and the dock never changes size. */
-.u-dock-icon { transform-origin: 50% 50%; }
-.u-dock-tile { background: color-mix(in srgb, var(--sidebar) 86%, white); transition: background-color 160ms; }
-.u-dock-tile:hover { background: color-mix(in srgb, var(--sidebar) 76%, white); }
+/* ---------------------------------------------------------------- dock
+   A pane of glass with app tiles (components/shell/Dock.tsx moves them). It
+   takes the light or dark of the theme; the tiles carry the colour. */
+.u-dock-glass {
+  position: absolute; inset: 0; z-index: -1; border-radius: calc(var(--s) * 0.24 + 9px);
+  background: light-dark(rgb(255 255 255 / 0.55), rgb(66 82 74 / 0.5));
+  -webkit-backdrop-filter: blur(24px) saturate(1.8); backdrop-filter: blur(24px) saturate(1.8);
+  box-shadow: inset 0 0 0 1px light-dark(rgb(255 255 255 / 0.55), rgb(255 255 255 / 0.1)), 0 0 0 0.5px light-dark(rgb(12 38 27 / 0.24), rgb(0 0 0 / 0.7)),
+    0 14px 34px -10px rgb(8 28 20 / 0.38), 0 3px 8px -3px rgb(8 28 20 / 0.16);
+}
+/* Named only while a transition runs: a view-transition-name makes the dock a
+   world of its own, and the glass would have nothing behind it to blur. */
+:root:active-view-transition .u-dock { view-transition-name: nav-bottom; }
+.u-dock { isolation: isolate; }
+:root[data-navtone="accent"] .u-dock-glass { background: color-mix(in srgb, color-mix(in srgb, var(--accent) 45%, var(--surface)) 70%, transparent); }
+:root[data-perf="lite"] .u-dock-glass { background: light-dark(#fafcfa, #26322c); }
+.u-dock-slot { position: relative; display: flex; flex: none; justify-content: center; width: calc(var(--s) + var(--gap)); height: var(--s); border-radius: 12px; outline: none; cursor: pointer; }
+/* Grows from its foot, out of the dock. */
+.u-dock-tile {
+  position: relative; display: flex; align-items: center; justify-content: center; width: var(--s); height: var(--s); transform-origin: 50% 100%;
+  border-radius: calc(var(--s) * 0.235); background: linear-gradient(180deg, var(--a), var(--b));
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.32), inset 0 0 0 0.5px rgb(0 0 0 / 0.14), 0 2px 5px -1px rgb(8 28 20 / 0.32);
+}
+@supports (corner-shape: squircle) { .u-dock-tile { corner-shape: squircle; border-radius: calc(var(--s) * 0.44); } }
+.u-dock-tile svg { width: calc(var(--s) * 0.5); height: calc(var(--s) * 0.5); stroke-width: 1.8; }
+.u-dock-slot[data-tour="dashboard"] .u-dock-tile > svg { width: calc(var(--s) * 0.74); height: calc(var(--s) * 0.74); }
+.u-dock-slot:active .u-dock-tile { filter: brightness(0.82); }
+.u-dock-slot:focus-visible .u-dock-tile { outline: 2px solid var(--ring); outline-offset: 2px; }
+.u-dock-dot { position: absolute; bottom: -7px; left: 50%; width: 4px; height: 4px; margin-left: -2px; border-radius: 999px; background: var(--fg); opacity: 0; transition: opacity 250ms; }
+.u-dock-dot.opacity-100 { opacity: 1; }
+.u-dock-sep { position: relative; flex: none; height: var(--s); }
+.u-dock-sep::after { content: ""; position: absolute; inset-block: 12%; left: 50%; width: 1px; background: color-mix(in srgb, var(--fg) 22%, transparent); }
+/* The name floats over the tile and rises as the tile grows (--k). */
+.u-dock-name {
+  position: absolute; left: 50%; bottom: calc(var(--s) * var(--k, 1) + 13px); z-index: 1; max-width: 240px; transform: translateX(-50%); padding: 3px 11px 4px; border-radius: 8px;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--text-xs); font-weight: 500; line-height: 1.5; color: var(--fg);
+  background: color-mix(in srgb, var(--surface) 94%, transparent); box-shadow: 0 0 0 0.5px light-dark(rgb(12 38 27 / 0.24), rgb(255 255 255 / 0.16)), var(--shadow-lg, 0 8px 20px -8px rgb(8 28 20 / 0.4));
+  opacity: 0; pointer-events: none; transition: opacity 110ms;
+}
+.u-dock-slot:hover > .u-dock-name, .u-dock-slot:focus-visible > .u-dock-name { opacity: 1; }
+.u-dock[data-editing] .u-dock-name { opacity: 0; }
 
 /* Live reading scene: a scan line sweeping down the current sheet, and the
    marked bubbles lighting up as it passes. */

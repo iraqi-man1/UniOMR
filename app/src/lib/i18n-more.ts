@@ -1,5 +1,8 @@
 // Strings for phases 4-8 (students, examinations, scanning, results, reports).
 export const enMore = {
+  "nav.size.large": "Large",
+  "nav.size.small": "Small",
+  "ui.navTone.dock": "The dock is glass and follows the light or dark theme. “Accent colour” tints it.",
   "st8.key": "Key",
   "st8.read": "Sheets",
   "st8.check": "Checked",
@@ -1096,6 +1099,9 @@ export const enMore = {
 };
 
 export const arMore: typeof enMore = {
+  "nav.size.large": "كبير",
+  "nav.size.small": "صغير",
+  "ui.navTone.dock": "الدوك زجاجي ويتبع الوضع الفاتح أو الداكن. «لون التمييز» يلوّنه.",
   "st8.key": "المفتاح",
   "st8.read": "الأوراق",
   "st8.check": "المراجعة",
