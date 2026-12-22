@@ -28,11 +28,11 @@ export function GlobalDrop() {
         <div className="mb-5 flex items-center gap-3">
           <span className="flex size-11 items-center justify-center rounded-2xl bg-accent-soft text-accent-strong"><FileUp className="size-5.5" /></span>
           <div>
-            <div className="text-[17px] font-semibold">{t("gd.title")}</div>
-            <div className="text-[13px] text-muted">{t("gd.sub")}</div>
+            <div className="text-lg font-semibold">{t("gd.title")}</div>
+            <div className="text-sm text-muted">{t("gd.sub")}</div>
           </div>
         </div>
-        {exams && !exams.length ? <p className="py-8 text-center text-[13px] text-muted">{t("gd.none")}</p> : (
+        {exams && !exams.length ? <p className="py-8 text-center text-sm text-muted">{t("gd.none")}</p> : (
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {(exams ?? []).map((e) => <ExamTarget key={e.id} exam={e} />)}
           </div>
@@ -55,10 +55,10 @@ function ExamTarget({ exam }: { exam: Exam }) {
       drop.over ? "scale-[1.03] border-accent bg-accent-soft shadow-lg" : "border-border bg-surface-2/60")}>
       <div className="flex items-center gap-2">
         <ClipboardList className={cn("size-4 shrink-0", drop.over ? "text-accent-strong" : "text-muted")} />
-        <span className="truncate text-[14px] font-semibold" dir="auto">{exam.name}</span>
+        <span className="truncate text-sm font-semibold" dir="auto">{exam.name}</span>
       </div>
-      <div className="text-[12px] text-muted">{exam.question_count} {t("ex.questions")}{exam.exam_date ? ` · ${exam.exam_date}` : ""} · {t("grid.papersN", { n: exam.papers })}</div>
-      <div className={cn("mt-auto text-[12px] font-semibold", drop.over ? "text-accent-strong" : "text-muted/70")}>{drop.over ? t("gd.release") : t("gd.dropHere")}</div>
+      <div className="text-xs text-muted">{exam.question_count} {t("ex.questions")}{exam.exam_date ? ` · ${exam.exam_date}` : ""} · {t("grid.papersN", { n: exam.papers })}</div>
+      <div className={cn("mt-auto text-xs font-semibold", drop.over ? "text-accent-strong" : "text-muted/70")}>{drop.over ? t("gd.release") : t("gd.dropHere")}</div>
     </div>
   );
 }

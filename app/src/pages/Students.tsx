@@ -74,7 +74,7 @@ export function StudentsPage() {
             {facets.data?.departments.map((d) => <option key={d} value={d}>{d}</option>)}
           </Select>
           <span className="flex-1" />
-          <span className="text-[12.5px] text-muted">{t("st.count", { n: filtered ? `${rows.length} / ${facets.data?.total ?? 0}` : facets.data?.total ?? 0 })}</span>
+          <span className="text-xs text-muted">{t("st.count", { n: filtered ? `${rows.length} / ${facets.data?.total ?? 0}` : facets.data?.total ?? 0 })}</span>
           {selected.size > 0 && (
             <Button size="sm" variant="danger" onClick={async () => {
               if (!(await confirm({ message: t("st.deleteConfirm", { n: selected.size }), danger: true, ok: t("common.delete") }))) return;
@@ -88,8 +88,8 @@ export function StudentsPage() {
           <EmptyState icon={<Users />} title={t("st.empty")} body={t("st.emptyHint")} tip={t("es.st.tip")} action={<Button variant="primary" onClick={() => setImporting(true)}><Upload />{t("st.import")}</Button>} />
         ) : (
           <div ref={scrollRef} className="max-h-[calc(100vh-260px)] overflow-auto">
-            <table className="w-full text-[13px]">
-              <thead className="sticky top-0 z-10 bg-surface-2 text-start text-[12px] text-muted">
+            <table className="w-full text-sm">
+              <thead className="sticky top-0 z-10 bg-surface-2 text-start text-xs text-muted">
                 <tr>
                   <th className="w-10 px-3 py-2"><Checkbox aria-label="all" checked={rows.length > 0 && selected.size === rows.length} indeterminate={selected.size > 0 && selected.size < rows.length} onChange={(v) => setSelected(v ? new Set(rows.map((r) => r.id)) : new Set())} /></th>
                   {FIELDS.map((f) => <th key={f} className="px-3 py-2 text-start font-medium">{t(LABEL[f])}</th>)}
@@ -186,7 +186,7 @@ export function ImportDialog({ onClose, onDone, examId }: { onClose: () => void;
   return (
     <Dialog open onClose={onClose} title={t("st.importTitle")} className="w-[min(94vw,720px)]"
       footer={<><Button variant="ghost" onClick={onClose}>{t("common.cancel")}</Button><Button variant="primary" disabled={!preview || !count || busy} onClick={() => run("commit")}>{busy && <Spinner />}{t("st.importNow", { n: count })}</Button></>}>
-      <div className="space-y-4 text-[13px]">
+      <div className="space-y-4 text-sm">
         <p className="text-muted">{t("st.importHint")}</p>
         <div className="flex flex-wrap items-center gap-3">
           <input ref={ref} type="file" accept=".xlsx,.csv,.txt" className="hidden" onChange={async (e) => {
@@ -210,9 +210,9 @@ export function ImportDialog({ onClose, onDone, examId }: { onClose: () => void;
               <Badge>{t("st.skippedRows")}: {preview.skipped}</Badge>
               <Badge tone={preview.invalid ? "danger" : "neutral"}>{t("st.invalidRows")}: {preview.invalid}</Badge>
             </div>
-            <div className="text-[12px] text-muted">{t("st.columnsFound")}: {Object.values(preview.columns).join(" · ")}</div>
+            <div className="text-xs text-muted">{t("st.columnsFound")}: {Object.values(preview.columns).join(" · ")}</div>
             <div className="max-h-48 overflow-auto rounded-md border border-border">
-              <table className="w-full text-[12px]">
+              <table className="w-full text-xs">
                 <tbody className="divide-y divide-border">
                   {preview.sample.map((r, i) => (
                     <tr key={i}>{sampleCols.map((c) => <td key={c} className="px-2 py-1" dir="auto">{r[c]}</td>)}<td className="px-2 text-muted">{r._status}</td></tr>
@@ -221,7 +221,7 @@ export function ImportDialog({ onClose, onDone, examId }: { onClose: () => void;
               </table>
             </div>
             {preview.problems.length > 0 && (
-              <ul className="max-h-32 space-y-1 overflow-auto rounded-md bg-danger-soft p-2 text-[12px] text-danger">
+              <ul className="max-h-32 space-y-1 overflow-auto rounded-md bg-danger-soft p-2 text-xs text-danger">
                 {preview.problems.map((p) => <li key={p.row}>{t("st.row")} {p.row}: {Object.values(p.errors).join("; ")}</li>)}
               </ul>
             )}

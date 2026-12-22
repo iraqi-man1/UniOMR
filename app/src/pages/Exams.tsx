@@ -99,7 +99,7 @@ function ExamList() {
       <FolderPanel folders={folders.data ?? []} exams={all ?? []} value={folder} onChange={setFolder} onChanged={() => { void folders.reload(); void reload(); }} />
       <div className="min-w-0 flex-1">
       {!!all?.length && (
-        <div className="mb-4 flex flex-wrap items-center gap-3 text-[13px]">
+        <div className="mb-4 flex flex-wrap items-center gap-3 text-sm">
           <Select className="w-44" aria-label={t("arc.year")} value={year} onChange={(e) => setYear(e.target.value)}>
             <option value="">{t("arc.allYears")}</option>
             {years.map((y) => <option key={y} value={y}>{y}</option>)}
@@ -115,17 +115,17 @@ function ExamList() {
         <Card><EmptyState icon={<ClipboardList />} title={t("ex.empty")} body={t("ex.emptyHint")} steps={[t("es.ex.1"), t("es.ex.2"), t("es.ex.3")]} tip={t("es.ex.tip")} action={<Button variant="primary" onClick={() => setCreating(true)}><Plus />{t("ex.new")}</Button>} /></Card>
       ) : (
         <Card className="overflow-hidden">
-          <table className="w-full text-[13px]">
-            <thead className="bg-surface-2 text-[12px] text-muted">
+          <table className="w-full text-sm">
+            <thead className="bg-surface-2 text-xs text-muted">
               <tr>{["ex.name", "ex.date", "ex.questions", "ex.keyed", "ex.enrolled", "ex.papers", "ex.toReview", "ex.avg"].map((k) => <th key={k} className="px-3 py-2 text-start font-medium">{t(k as TKey)}</th>)}</tr>
             </thead>
             {!data?.length && <tbody><tr><td colSpan={8} className="px-3 py-8 text-center text-muted">{t("arc.none")}</td></tr></tbody>}
             {groups.map((g) => (
             <tbody key={g.key} className="u-stagger divide-y divide-border">
-              <tr className="bg-surface-2/50"><td colSpan={8} className="px-3 py-1.5 text-[12px] font-semibold text-muted">{g.label} <span className="tabular font-normal">({g.items!.length})</span></td></tr>
+              <tr className="bg-surface-2/50"><td colSpan={8} className="px-3 py-1.5 text-xs font-semibold text-muted">{g.label} <span className="tabular font-normal">({g.items!.length})</span></td></tr>
               {g.items!.map((e) => (
                 <tr key={e.id} className={cn("cursor-pointer hover:bg-surface-2/60", e.status === "closed" && "opacity-60")} onClick={(ev) => navigateMorph(`/exams/${e.id}`, ev.currentTarget)} onContextMenu={(ev) => examMenu(ev, e)}>
-                  <td className="px-3 py-2.5 font-medium" dir="auto"><span data-vt="exam-title" className="inline-block">{e.name}</span>{e.status === "closed" && <Badge className="ms-2">{t("arc.archived")}</Badge>}<div className="text-[11.5px] font-normal text-muted"><span data-vt="exam-sub" className="inline-block">{e.template_name}</span></div></td>
+                  <td className="px-3 py-2.5 font-medium" dir="auto"><span data-vt="exam-title" className="inline-block">{e.name}</span>{e.status === "closed" && <Badge className="ms-2">{t("arc.archived")}</Badge>}<div className="text-xs font-normal text-muted"><span data-vt="exam-sub" className="inline-block">{e.template_name}</span></div></td>
                   <td className="px-3 py-2.5 text-muted">{e.exam_date || formatDate(e.created_at, lang)}</td>
                   <td className="tabular px-3 py-2.5">{e.question_count}</td>
                   <td className="px-3 py-2.5">{e.keyed_questions === e.question_count ? <Badge tone="success">✓</Badge> : <Badge tone="warning">{e.keyed_questions}/{e.question_count}</Badge>}</td>
@@ -165,15 +165,15 @@ function FolderPanel({ folders, exams, value, onChange, onChanged }: {
   };
   const item = (key: number | "all" | "none", label: string, count: number, icon = <Folder className="size-4" />) => (
     <button type="button" onClick={() => onChange(key)}
-      className={cn("flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-start text-[13px] transition-colors",
+      className={cn("flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-start text-sm transition-colors",
         value === key ? "bg-accent-soft font-semibold text-accent-strong" : "text-fg/85 hover:bg-surface-2")}>
-      {icon}<span className="min-w-0 flex-1 truncate" dir="auto">{label}</span><span className="tabular text-[11.5px] text-muted">{count}</span>
+      {icon}<span className="min-w-0 flex-1 truncate" dir="auto">{label}</span><span className="tabular text-xs text-muted">{count}</span>
     </button>
   );
   return (
     <aside className="w-56 shrink-0">
       <div className="mb-2 flex items-center justify-between px-1">
-        <span className="text-[12px] font-semibold text-muted">{t("fd.title")}</span>
+        <span className="text-xs font-semibold text-muted">{t("fd.title")}</span>
         <button type="button" title={t("fd.new")} onClick={() => setEditing({ name: "" })} className="rounded-md p-1 text-muted hover:bg-surface-2 hover:text-fg"><FolderPlus className="size-4" /></button>
       </div>
       <div className="space-y-0.5">
@@ -207,7 +207,7 @@ function FolderPanel({ folders, exams, value, onChange, onChanged }: {
         )}
         {item("none", t("fd.none"), exams.filter((e) => !e.folder_id).length, <Inbox className="size-4" />)}
       </div>
-      {!folders.length && !editing && <p className="mt-3 px-1 text-[12px] leading-relaxed text-muted">{t("fd.hint")}</p>}
+      {!folders.length && !editing && <p className="mt-3 px-1 text-xs leading-relaxed text-muted">{t("fd.hint")}</p>}
     </aside>
   );
 }
@@ -241,7 +241,7 @@ export function NewExamDialog({ onClose, folderId = null, folders = [] }: { onCl
   return (
     <Dialog open onClose={onClose} title={t("ex.new")}
       footer={<><Button variant="ghost" onClick={onClose}>{t("common.cancel")}</Button><Button variant="primary" disabled={busy || !form.name.trim() || !form.template_id} onClick={create}>{busy && <Spinner />}{t("common.create")}</Button></>}>
-      {templates.data && !usable.length ? <p className="text-[13px] text-muted">{t("ex.noTemplates")}</p> : (
+      {templates.data && !usable.length ? <p className="text-sm text-muted">{t("ex.noTemplates")}</p> : (
         <form className="grid gap-3 sm:grid-cols-2" onSubmit={(e) => { e.preventDefault(); void create(); }}>
           <Field label={t("ex.name")} htmlFor="ne-name" error={errors.name} className="sm:col-span-2">
             <Input id="ne-name" dir="auto" autoFocus value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
@@ -272,7 +272,7 @@ export function NewExamDialog({ onClose, folderId = null, folders = [] }: { onCl
             </Field>
           )}
           <Field label={t("ex.description")} htmlFor="ne-desc" className="sm:col-span-2"><Textarea id="ne-desc" dir="auto" rows={2} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} /></Field>
-          {msg && <p className="text-[12.5px] text-danger sm:col-span-2">{msg}</p>}
+          {msg && <p className="text-xs text-danger sm:col-span-2">{msg}</p>}
           <button type="submit" className="hidden" />
         </form>
       )}
@@ -421,10 +421,10 @@ function KeyEditor({ exam, onSaved }: { exam: Exam; onSaved: () => void }) {
           <Button variant="primary" disabled={!dirty || busy} onClick={save} title="Ctrl+S">{busy && <Spinner />}{t("ex.saveKey")}</Button></span>} />
       {versions.length > 1 && (
         <div className="flex flex-wrap items-center gap-3 border-b border-border px-5 py-3">
-          <span className="text-[13px] text-muted">{groupTitle(exam.key_by, t)}</span>
+          <span className="text-sm text-muted">{groupTitle(exam.key_by, t)}</span>
           <Segmented value={version} onChange={switchVersion}
             options={versions.map((v) => ({ value: v, label: `${groupLabel(exam.key_by, v, t)}  (${exam.keyed_by_version?.[v] ?? 0}/${exam.question_count})` }))} />
-          <span className="text-[12px] text-muted">{t("ex.versionsHint")}</span>
+          <span className="text-xs text-muted">{t("ex.versionsHint")}</span>
         </div>
       )}
       <div className="flex flex-wrap items-end gap-2 border-b border-border px-5 py-3">
@@ -433,7 +433,7 @@ function KeyEditor({ exam, onSaved }: { exam: Exam; onSaved: () => void }) {
         </Field>
         <Button onClick={applyPaste} disabled={!paste.trim()}>{t("ex.apply")}</Button>
       </div>
-      <div className="flex items-start gap-3 border-b border-border bg-surface-2/50 px-5 py-3 text-[12.5px] leading-relaxed">
+      <div className="flex items-start gap-3 border-b border-border bg-surface-2/50 px-5 py-3 text-xs leading-relaxed">
         <Wrench className="mt-0.5 size-4 shrink-0 text-accent-strong" />
         <div>
           <div className="font-semibold">{t("ex.correctionsTitle")}{corrected ? ` · ${t("ex.correctionsCount", { n: corrected })}` : ""}</div>
@@ -449,13 +449,13 @@ function KeyEditor({ exam, onSaved }: { exam: Exam; onSaved: () => void }) {
               return (
                 <div key={q.question} dir="ltr" className={cn("flex items-center gap-1.5 rounded-lg px-1",
                   k.policy === "everyone" && "bg-accent-soft", k.policy === "dropped" && "bg-surface-2 opacity-70")}>
-                  <span className={cn("tabular w-8 shrink-0 text-end text-[12.5px] font-semibold text-muted", k.policy === "dropped" && "line-through")}>{q.question}</span>
+                  <span className={cn("tabular w-8 shrink-0 text-end text-xs font-semibold text-muted", k.policy === "dropped" && "line-through")}>{q.question}</span>
                   {LETTERS.slice(0, q.options).split("").map((L, i) => {
                     const on = k.correct.includes(L);
                     return (
                       <button key={L} type="button" aria-pressed={on} aria-label={`${q.question} ${L}`} onClick={() => toggle(q.question, L)}
                         disabled={k.policy !== "normal"}
-                        className={cn("relative isolate size-7 shrink-0 overflow-hidden rounded-full border text-[12px] font-semibold transition-colors disabled:opacity-40",
+                        className={cn("relative isolate size-7 shrink-0 overflow-hidden rounded-full border text-xs font-semibold transition-colors disabled:opacity-40",
                           on ? "border-accent text-accent-fg" : "border-border-strong text-muted hover:border-accent hover:text-fg")}>
                         {on && <span aria-hidden className="key-ink" />}
                         {q.labels[i]}
@@ -463,7 +463,7 @@ function KeyEditor({ exam, onSaved }: { exam: Exam; onSaved: () => void }) {
                     );
                   })}
                   <input aria-label={`${t("ex.marksOverride")} ${q.question}`} title={t("ex.marksOverride")} type="number" min={0} step={0.25}
-                    className="ms-1 h-7 w-12 shrink-0 rounded border border-transparent bg-transparent px-1 text-[12px] text-muted hover:border-border focus:border-accent focus:outline-none"
+                    className="ms-1 h-7 w-12 shrink-0 rounded border border-transparent bg-transparent px-1 text-xs text-muted hover:border-border focus:border-accent focus:outline-none"
                     placeholder={String(exam.marks_per_question)} value={k.marks ?? ""}
                     onChange={(e) => patch(q.question, { marks: e.target.value === "" ? null : Number(e.target.value) })} />
                   <Select compact aria-label={`${t("ex.correction")} ${q.question}`} title={t("ex.correction")} value={k.policy}
@@ -575,7 +575,7 @@ function MarkingForm({ exam, onSaved }: { exam: Exam; onSaved: (e: Exam) => void
       <Card>
         <CardHeader title={t("ex.scale")} actions={<Button size="sm" onClick={() => setF({ ...f, grading_scale: [...f.grading_scale, { min: 0, grade: "" }] })}><Plus />{t("ex.addBand")}</Button>} />
         <div className="space-y-2 p-5">
-          <div className="grid grid-cols-[90px_1fr_32px] gap-2 text-[12px] text-muted"><span>{t("ex.scaleMin")}</span><span>{t("ex.scaleGrade")}</span></div>
+          <div className="grid grid-cols-[90px_1fr_32px] gap-2 text-xs text-muted"><span>{t("ex.scaleMin")}</span><span>{t("ex.scaleGrade")}</span></div>
           {f.grading_scale.map((b, i) => (
             <div key={i} className="grid grid-cols-[90px_1fr_32px] items-center gap-2">
               <NumberInput className="h-9" value={b.min} min={0} max={100} step={1} onChange={(v) => setBand(i, { min: v })} />
@@ -627,10 +627,10 @@ function Enrolment({ exam, onChanged }: { exam: Exam; onChanged: () => void }) {
       </Card>
       <Card>
         <CardHeader title={`${t("ex.enrolledList")} (${list.data?.length ?? 0})`} />
-        {!list.data?.length ? <p className="px-5 py-8 text-[13px] text-muted">{t("ex.noEnrolled")}</p> : (
+        {!list.data?.length ? <p className="px-5 py-8 text-sm text-muted">{t("ex.noEnrolled")}</p> : (
           <ul className="max-h-[60vh] divide-y divide-border overflow-auto">
             {list.data.map((s) => (
-              <li key={s.id} className="flex items-center gap-3 px-5 py-2 text-[13px]">
+              <li key={s.id} className="flex items-center gap-3 px-5 py-2 text-sm">
                 <span className="tabular w-24 text-muted">{s.student_number}</span>
                 <span className="flex-1 font-medium" dir="auto">{s.full_name}</span>
                 <span className="text-muted" dir="auto">{s.department}</span>
@@ -657,10 +657,10 @@ function PrintPanel({ exam }: { exam: Exam }) {
   return (
     <Card className="max-w-2xl">
       <CardHeader title={t("ex.tab.print")} description={t("ex.printHint")} />
-      <div className="space-y-4 p-5 text-[13px]">
+      <div className="space-y-4 p-5 text-sm">
         <div className="rounded-lg border border-border p-3">
           <Switch label={t("exp.personal")} checked={personal} onChange={setPersonal} />
-          <p className="mt-1.5 text-[12px] text-muted">{personal
+          <p className="mt-1.5 text-xs text-muted">{personal
             ? (exam.enrolled ? t("exp.personalOn", { n: exam.enrolled }) : t("exp.personalNone"))
             : t("exp.personalHint")}</p>
         </div>
@@ -675,7 +675,7 @@ function PrintPanel({ exam }: { exam: Exam }) {
             if (r) setDone(r.path);
           } catch (e) { toast("error", e instanceof EngineError && e.code === "imported_sheet" ? t("imp.cannotPrint") : (e as Error).message); } finally { setBusy(false); }
         }}>{busy ? <Spinner /> : <FileDown />}{t("exp.go")}</Button>
-        {done && <p className="break-all text-[12px] text-success" dir="ltr">{done}</p>}
+        {done && <p className="break-all text-xs text-success" dir="ltr">{done}</p>}
       </div>
     </Card>
   );
@@ -703,11 +703,11 @@ function SaveState({ dirty, busy, savedAt }: { dirty: boolean; busy: boolean; sa
   const { t } = useI18n();
   const [, tick] = useState(0);
   useEffect(() => { if (!savedAt) return; const h = window.setInterval(() => tick((x) => x + 1), 15000); return () => window.clearInterval(h); }, [savedAt]);
-  if (busy) return <span className="flex items-center gap-1.5 text-[12px] text-muted"><Spinner className="size-3" />{t("save.saving")}</span>;
-  if (dirty) return <span className="u-fade flex items-center gap-1.5 text-[12px] font-medium text-warning"><span className="size-2 animate-pulse rounded-full bg-warning" />{t("save.unsaved")}</span>;
+  if (busy) return <span className="flex items-center gap-1.5 text-xs text-muted"><Spinner className="size-3" />{t("save.saving")}</span>;
+  if (dirty) return <span className="u-fade flex items-center gap-1.5 text-xs font-medium text-warning"><span className="size-2 animate-pulse rounded-full bg-warning" />{t("save.unsaved")}</span>;
   if (savedAt) {
     const s = Math.round((Date.now() - savedAt) / 1000);
-    return <span key={savedAt} className="u-pop flex items-center gap-1 text-[12px] text-success"><CheckCircle2 className="size-3.5" />{s < 20 ? t("save.savedNow") : t("save.savedAgo", { m: Math.max(1, Math.round(s / 60)) })}</span>;
+    return <span key={savedAt} className="u-pop flex items-center gap-1 text-xs text-success"><CheckCircle2 className="size-3.5" />{s < 20 ? t("save.savedNow") : t("save.savedAgo", { m: Math.max(1, Math.round(s / 60)) })}</span>;
   }
   return null;
 }

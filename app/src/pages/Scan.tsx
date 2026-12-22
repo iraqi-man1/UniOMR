@@ -181,8 +181,8 @@ function ScanBoard({ examId }: { examId: number }) {
           <div className="flex items-start gap-3">
             <span className="flex size-10 shrink-0 items-center justify-center rounded-2xl bg-accent-soft text-accent-strong"><Users className="size-5" /></span>
             <div className="min-w-0 flex-1">
-              <div className="text-[15px] font-semibold">{t("grid.step2")}</div>
-              <p className="text-[12.5px] text-muted">{t("grid.step2Hint")}</p>
+              <div className="text-base font-semibold">{t("grid.step2")}</div>
+              <p className="text-xs text-muted">{t("grid.step2Hint")}</p>
             </div>
             {rows.length > 0 && <Badge tone="accent">{t("grid.papersN", { n: rows.length })}</Badge>}
           </div>
@@ -193,7 +193,7 @@ function ScanBoard({ examId }: { examId: number }) {
             if (fs.length) await importFiles(await Promise.all(fs.map(async (f) => ({ name: f.name, data_base64: await fileToBase64(f) }))));
           }} />
           {chooseAtImport && (
-            <div className="flex w-full items-center gap-2 text-[13px]">
+            <div className="flex w-full items-center gap-2 text-sm">
               <span className="text-muted">{xd?.key_by === "shift" ? t("grp.importShift") : t("grp.importForm")}</span>
               <Segmented value={shift} onChange={setShift} options={exam.data!.version_letters.map((v) => ({ value: v, label: xd?.key_by === "shift" ? groupLabel("shift", v, t) : t("grid.form", { v }) }))} />
             </div>
@@ -205,7 +205,7 @@ function ScanBoard({ examId }: { examId: number }) {
           {failed.length > 0 && <Button data-shortcut="scan.retry" onClick={() => process(failed)} disabled={!!progress}><RotateCcw />{t("sc.retryFailed", { n: failed.length })}</Button>}
           </div>
           {exam.data && exam.data.keyed_questions === 0 && (
-            <p className="flex items-center gap-2 text-[12.5px] text-warning"><AlertTriangle className="size-4" />{t("sc.noKey")}</p>
+            <p className="flex items-center gap-2 text-xs text-warning"><AlertTriangle className="size-4" />{t("sc.noKey")}</p>
           )}
         </Card>
         {exam.data && <ExamStudentsCard examId={examId} enrolled={exam.data.enrolled ?? 0} onChanged={() => { void exam.reload(); void papers.reload(); setGridTick((x) => x + 1); }} />}
@@ -216,7 +216,7 @@ function ScanBoard({ examId }: { examId: number }) {
       {run && <LiveRun run={run} onStop={job.cancel} onClose={job.dismiss} onReview={() => { job.dismiss(); setView("grid"); }} />}
       <div className="mb-3 flex items-center gap-3">
         <Segmented value={view} onChange={setView} options={[{ value: "grid", label: t("grid.viewGrid") }, { value: "list", label: t("grid.viewList") }]} />
-        <span className="text-[12px] text-muted">{t("sc.importHint")}</span>
+        <span className="text-xs text-muted">{t("sc.importHint")}</span>
       </div>
       {view === "grid" ? (
         <AnswerGrid examId={examId} refreshKey={gridTick} onChanged={() => { void papers.reload(); }} />
@@ -224,7 +224,7 @@ function ScanBoard({ examId }: { examId: number }) {
       <Card>
         <div className="flex flex-wrap gap-1 border-b border-border px-3 py-2">
           {(["", "needs_review", "failed", "processed", "approved", "pending"] as const).map((s) => (
-            <button key={s} type="button" onClick={() => setFilter(s)} className={cn("rounded-full px-3 py-1 text-[12.5px]", filter === s ? "bg-accent-soft font-medium text-accent-strong" : "text-muted hover:bg-surface-2")}>
+            <button key={s} type="button" onClick={() => setFilter(s)} className={cn("rounded-full px-3 py-1 text-xs", filter === s ? "bg-accent-soft font-medium text-accent-strong" : "text-muted hover:bg-surface-2")}>
               {s ? t(`sc.status.${s}` as TKey) : t("sc.filter.all")} <span className="tabular opacity-70">{s ? counts[s] ?? 0 : rows.length}</span>
             </button>
           ))}
@@ -233,8 +233,8 @@ function ScanBoard({ examId }: { examId: number }) {
           <EmptyState icon={<ScanLine />} title={t("sc.empty")} tip={t("es.rs.tip")} />
         ) : (
           <div ref={listRef} className="max-h-[calc(100vh-330px)] overflow-auto">
-            <table className="w-full text-[13px]">
-              <thead className="sticky top-0 z-10 bg-surface-2 text-[12px] text-muted">
+            <table className="w-full text-sm">
+              <thead className="sticky top-0 z-10 bg-surface-2 text-xs text-muted">
                 <tr>
                   <th className="w-8 px-3 py-2"><Checkbox aria-label="all" checked={shown.length > 0 && selected.size === shown.length} indeterminate={selected.size > 0 && selected.size < shown.length} onChange={(v) => setSelected(v ? new Set(shown.map((r) => r.id)) : new Set())} /></th>
                   {["sc.file", "sc.serial", "sc.student", "sc.score", "sc.flags"].map((k) => <th key={k} className="px-3 py-2 text-start font-medium">{t(k as TKey)}</th>)}
@@ -283,9 +283,9 @@ function PaperLine({ p, examId, checked, onCheck, onDragStart, onDragOver, onMen
       <td className="px-3 py-2"><div className="max-w-56 truncate" dir="ltr">{p.file_name}{p.page_index ? ` · p${p.page_index + 1}` : ""}</div>
         <Badge tone={STATUS_TONE[p.status]}>{t(`sc.status.${p.status}` as TKey)}</Badge></td>
       <td className="tabular px-3 py-2 text-muted">{p.sheet_serial ?? "—"}</td>
-      <td className="px-3 py-2"><div dir="auto" className="font-medium">{p.score != null ? <StudentHover paperId={p.id} examId={examId}><span className="decoration-dotted underline-offset-4 hover:underline">{p.full_name ?? "—"}</span></StudentHover> : p.full_name ?? "—"}</div><div className="tabular text-[11.5px] text-muted">{p.student_number ?? p.student_number_read ?? ""}</div></td>
+      <td className="px-3 py-2"><div dir="auto" className="font-medium">{p.score != null ? <StudentHover paperId={p.id} examId={examId}><span className="decoration-dotted underline-offset-4 hover:underline">{p.full_name ?? "—"}</span></StudentHover> : p.full_name ?? "—"}</div><div className="tabular text-xs text-muted">{p.student_number ?? p.student_number_read ?? ""}</div></td>
       <td className="tabular px-3 py-2">{p.score == null ? "—" : <bdi dir="ltr">{p.score} <span className="text-muted">({p.percentage}%)</span></bdi>}</td>
-      <td className="px-3 py-2 text-[12px]">
+      <td className="px-3 py-2 text-xs">
         <div className="flex flex-wrap gap-1">
           {p.unresolved > 0 && <Badge tone="warning">{p.unresolved} ?</Badge>}
           {p.flags.map((f) => <Badge key={f} tone={p.status === "failed" ? "danger" : "warning"}>{t(`flag.${f}` as TKey)}</Badge>)}
@@ -403,7 +403,7 @@ function Review({ examId, paperId }: { examId: number; paperId: number }) {
       </div>
       <div className="grid min-h-0 flex-1 gap-4 lg:grid-cols-[1fr_380px]">
         <Card className={cn("min-h-0 bg-canvas p-3", zoom ? "overflow-hidden" : "overflow-auto")}>
-          {!data.aligned && <p className="mb-2 text-[12.5px] text-warning">{t("rv.notAligned")}</p>}
+          {!data.aligned && <p className="mb-2 text-xs text-warning">{t("rv.notAligned")}</p>}
           {data.image ? (
             <div dir="ltr" className="relative mx-auto max-w-[900px] bg-white shadow"
               style={{ transform: zoom ? "scale(2.4)" : "none", transformOrigin: origin, transition: "transform 420ms var(--ease-out), transform-origin 420ms var(--ease-out)" }}>
@@ -434,8 +434,8 @@ function Review({ examId, paperId }: { examId: number; paperId: number }) {
                 </svg>
               )}
             </div>
-          ) : <p className="p-6 text-center text-[13px] text-danger">{data.image === null ? t("rv.noImage") : <Spinner />}</p>}
-          <div className="mt-2 flex flex-wrap gap-3 text-[11.5px] text-muted">
+          ) : <p className="p-6 text-center text-sm text-danger">{data.image === null ? t("rv.noImage") : <Spinner />}</p>}
+          <div className="mt-2 flex flex-wrap gap-3 text-xs text-muted">
             <span className="flex items-center gap-1"><i className="inline-block size-2.5 rounded-full border-2 border-[#16a34a]" />{t("rv.legend.ok")}</span>
             <span className="flex items-center gap-1"><i className="inline-block size-2.5 rounded-full border-2 border-dashed border-[#ea580c]" />{t("rv.legend.ambiguous")}</span>
             <span className="flex items-center gap-1"><i className="inline-block size-2.5 rounded-full border-2 border-[#dc2626]" />{t("rv.legend.multiple")}</span>
@@ -444,29 +444,29 @@ function Review({ examId, paperId }: { examId: number; paperId: number }) {
         </Card>
         <Card className="flex min-h-0 flex-col">
           <div className="space-y-2 border-b border-border p-4">
-            <label htmlFor="rv-sid" className="block text-[13px] font-medium">{t("rv.studentId")}</label>
+            <label htmlFor="rv-sid" className="block text-sm font-medium">{t("rv.studentId")}</label>
             <div className="flex gap-2">
               <Input id="rv-sid" className="tabular" dir="ltr" inputMode="numeric" value={sid} onChange={(e) => setSid(e.target.value)} />
             </div>
-            <div className="text-[12px] text-muted">{t("rv.read")}: <span className="tabular">{data.paper.student_number_read ?? "—"}</span>{data.paper.full_name && <> · <span dir="auto" className="font-medium text-fg">{data.paper.full_name}</span></>}</div>
+            <div className="text-xs text-muted">{t("rv.read")}: <span className="tabular">{data.paper.student_number_read ?? "—"}</span>{data.paper.full_name && <> · <span dir="auto" className="font-medium text-fg">{data.paper.full_name}</span></>}</div>
             <ReadNotes diag={data.paper.diagnostics} misaligned={data.paper.flags.includes("check_alignment")} hasStudent={!!data.paper.student_id} onPick={(num) => setSid(num)} current={sid} />
             {(data.paper.version_letters?.length ?? 1) > 1 && (
               <div className="flex flex-wrap items-center gap-2 pt-1">
-                <span className="text-[13px] font-medium">{groupTitle(data.paper.key_by, t)}</span>
+                <span className="text-sm font-medium">{groupTitle(data.paper.key_by, t)}</span>
                 <Segmented value={ver} onChange={setVer} options={data.paper.version_letters!.map((v) => ({ value: v, label: data.paper.key_by === "version" ? v : groupLabel(data.paper.key_by, v, t) }))} />
-                {!ver && <span className="text-[12px] text-warning">{t("flag.version_missing")}</span>}
-                {data.paper.version_read && <span className="text-[12px] text-muted">{t("grid.versionRead", { v: data.paper.version_read })}</span>}
+                {!ver && <span className="text-xs text-warning">{t("flag.version_missing")}</span>}
+                {data.paper.version_read && <span className="text-xs text-muted">{t("grid.versionRead", { v: data.paper.version_read })}</span>}
               </div>
             )}
-            {data.result && <div className="text-[13px]">{t("sc.score")}: <bdi dir="ltr" className="tabular"><b>{data.result.score} / {data.result.max_score}</b> · {data.result.percentage}%</bdi> · <span dir="auto">{data.result.grade}</span></div>}
-            {exam.data && <div className="text-[11.5px] text-muted" dir="auto">{exam.data.name}</div>}
+            {data.result && <div className="text-sm">{t("sc.score")}: <bdi dir="ltr" className="tabular"><b>{data.result.score} / {data.result.max_score}</b> · {data.result.percentage}%</bdi> · <span dir="auto">{data.result.grade}</span></div>}
+            {exam.data && <div className="text-xs text-muted" dir="auto">{exam.data.name}</div>}
           </div>
           <div className="border-b border-border px-4 py-2"><Switch label={t("rv.onlyIssues")} checked={onlyIssues} onChange={setOnlyIssues} /></div>
           {!list.length && (
             <div className="flex flex-1 flex-col items-center justify-center gap-2 p-6 text-center">
               <span className="flex size-10 items-center justify-center rounded-full bg-success-soft text-success"><Check className="size-5" /></span>
-              <div className="text-[13.5px] font-semibold">{t("rv.noIssues")}</div>
-              <p className="max-w-64 text-[12.5px] text-muted">{t("rv.noIssuesHint")}</p>
+              <div className="text-sm font-semibold">{t("rv.noIssues")}</div>
+              <p className="max-w-64 text-xs text-muted">{t("rv.noIssuesHint")}</p>
               <Button size="sm" className="mt-1" onClick={() => setOnlyIssues(false)}>{t("rv.showAll")}</Button>
             </div>
           )}
@@ -476,11 +476,11 @@ function Review({ examId, paperId }: { examId: number; paperId: number }) {
               const n = data.bubbles?.[String(a.question_no)]?.length ?? a.ratios.length;
               return (
                 <li key={a.question_no} className={cn("flex items-center gap-2 px-4 py-1.5", focus === a.question_no && "bg-accent-soft/50")} onMouseEnter={() => setFocus(a.question_no)}>
-                  <span className="tabular w-8 text-[12.5px] font-semibold text-muted">{a.question_no}</span>
+                  <span className="tabular w-8 text-xs font-semibold text-muted">{a.question_no}</span>
                   <div dir="ltr" className="flex gap-1">
                     {LETTERS.slice(0, n).split("").map((L, i) => (
                       <button key={L} type="button" title={`${Math.round(a.ratios[i] * 100)}%`} aria-pressed={v?.includes(L) ?? false} onClick={() => toggle(a.question_no, L)}
-                        className={cn("u-press size-7 rounded-full border text-[12px] font-semibold transition-[background-color,border-color,color,transform] duration-200",
+                        className={cn("u-press size-7 rounded-full border text-xs font-semibold transition-[background-color,border-color,color,transform] duration-200",
                           v?.includes(L) ? "border-accent bg-accent text-accent-fg" : "border-border-strong text-muted hover:border-accent",
                           a.key.includes(L) && !v?.includes(L) && "ring-1 ring-accent/60")}>
                         {L}
@@ -488,7 +488,7 @@ function Review({ examId, paperId }: { examId: number; paperId: number }) {
                     ))}
                   </div>
                   <span className="flex-1" />
-                  {v == null ? <Badge tone="warning">?</Badge> : v === "" ? <span className="text-[11.5px] text-muted">{t("rv.blankAnswer")}</span> : null}
+                  {v == null ? <Badge tone="warning">?</Badge> : v === "" ? <span className="text-xs text-muted">{t("rv.blankAnswer")}</span> : null}
                   {a.flag !== "ok" && a.flag !== "blank" && <Badge tone={a.flag === "ambiguous" ? "warning" : "danger"}>{t(`rv.legend.${a.flag}` as TKey)}</Badge>}
                 </li>
               );
@@ -498,7 +498,7 @@ function Review({ examId, paperId }: { examId: number; paperId: number }) {
       </div>
       <Dialog open={!!debug} onClose={() => setDebug(null)} title={t("rv.debug")} className="w-[min(94vw,960px)]">
         {debug && (
-          <div className="space-y-2 text-[12.5px]">
+          <div className="space-y-2 text-xs">
             <div className="text-muted">{t("rv.rotation")}: {debug.rotation}° · {t("rv.alignment")}: {debug.alignment_error_mm} mm</div>
             <img src={`data:image/jpeg;base64,${debug.image}`} alt="" className="w-full" />
           </div>
@@ -517,7 +517,7 @@ function ReadNotes({ diag, misaligned, hasStudent, current, onPick }: { diag: Re
   const { t } = useI18n();
   if (!diag) return null;
   const alignNote = misaligned && (
-    <div className="flex gap-2 rounded-lg border border-danger/30 bg-danger-soft px-3 py-2 text-[12.5px] text-danger">
+    <div className="flex gap-2 rounded-lg border border-danger/30 bg-danger-soft px-3 py-2 text-xs text-danger">
       <AlertTriangle className="mt-0.5 size-4 shrink-0" /><span>{t("rv.checkAlignment")}</span>
     </div>
   );
@@ -530,15 +530,15 @@ function ReadNotes({ diag, misaligned, hasStudent, current, onPick }: { diag: Re
       {alignNote}
       {sug && !hasStudent && current !== sug.student_number && (
         <button type="button" onClick={() => onPick(sug.student_number)}
-          className="u-pop flex w-full items-center gap-2 rounded-lg border border-accent/40 bg-accent-soft px-3 py-2 text-start text-[12.5px] text-accent-strong hover:bg-accent/15">
+          className="u-pop flex w-full items-center gap-2 rounded-lg border border-accent/40 bg-accent-soft px-3 py-2 text-start text-xs text-accent-strong hover:bg-accent/15">
           <Sparkles className="size-4 shrink-0" />
           <span className="flex-1">{t(sug.reason === "one_digit" ? "sug.oneDigit" : "sug.unreadable")} <b dir="auto">{sug.full_name}</b> <span className="tabular opacity-80" dir="ltr">({sug.student_number})</span></span>
-          <span className="rounded-md bg-accent px-2 py-0.5 text-[11.5px] font-semibold text-accent-fg">{t("sug.use")}</span>
+          <span className="rounded-md bg-accent px-2 py-0.5 text-xs font-semibold text-accent-fg">{t("sug.use")}</span>
         </button>
       )}
-      {dup && <div className="flex items-center gap-2 text-[12px] text-warning"><Copy className="size-3.5" />{t("dup.scanOf", { id: dup })}</div>}
-      {cal && (cal.lenient || (cal.scale ?? 1) > 1) && <div className="flex items-center gap-2 text-[12px] text-muted"><Pencil className="size-3.5" />{t("cal.light")}</div>}
-      {erasures > 0 && <div className="flex items-center gap-2 text-[12px] text-muted"><Eraser className="size-3.5" />{t("cal.erasures", { n: erasures })}</div>}
+      {dup && <div className="flex items-center gap-2 text-xs text-warning"><Copy className="size-3.5" />{t("dup.scanOf", { id: dup })}</div>}
+      {cal && (cal.lenient || (cal.scale ?? 1) > 1) && <div className="flex items-center gap-2 text-xs text-muted"><Pencil className="size-3.5" />{t("cal.light")}</div>}
+      {erasures > 0 && <div className="flex items-center gap-2 text-xs text-muted"><Eraser className="size-3.5" />{t("cal.erasures", { n: erasures })}</div>}
     </div>
   );
 }
@@ -555,8 +555,8 @@ function SmartBanners({ examId, rows, onRemove, onChanged }: { examId: number; r
     <div className="mb-4 grid gap-3 lg:grid-cols-2">
       {sug.length > 0 && (
         <div className="u-fade-up flex flex-col gap-2 rounded-lg border border-accent/35 bg-accent-soft/60 p-4">
-          <div className="flex items-center gap-2 text-[13.5px] font-semibold text-accent-strong"><Sparkles className="size-4" />{t("sug.banner", { n: sug.length })}</div>
-          <ul className="space-y-1 text-[12.5px]">
+          <div className="flex items-center gap-2 text-sm font-semibold text-accent-strong"><Sparkles className="size-4" />{t("sug.banner", { n: sug.length })}</div>
+          <ul className="space-y-1 text-xs">
             {sug.slice(0, 3).map((r) => (
               <li key={r.id} className="flex items-center gap-2">
                 <span className="tabular text-muted line-through decoration-danger/60" dir="ltr">{r.student_number_read}</span>
@@ -576,8 +576,8 @@ function SmartBanners({ examId, rows, onRemove, onChanged }: { examId: number; r
       )}
       {dups.length > 0 && (
         <div className="u-fade-up flex flex-col gap-2 rounded-lg border border-warning/40 bg-warning-soft p-4">
-          <div className="flex items-center gap-2 text-[13.5px] font-semibold"><Copy className="size-4 text-warning" />{t("dup.banner", { n: dups.length })}</div>
-          <p className="text-[12.5px] text-muted">{t("dup.body")}</p>
+          <div className="flex items-center gap-2 text-sm font-semibold"><Copy className="size-4 text-warning" />{t("dup.banner", { n: dups.length })}</div>
+          <p className="text-xs text-muted">{t("dup.body")}</p>
           <Button size="sm" className="self-start" onClick={() => onRemove(dups.map((d) => d.id))}><Trash2 />{t("dup.remove", { n: dups.length })}</Button>
         </div>
       )}
@@ -605,8 +605,8 @@ function LearnedCard({ examId, tick, busy, onReread }: { examId: number; tick: n
         )}
       </span>
       <div className="min-w-0 flex-1">
-        <div className="text-[13.5px] font-semibold">{t(learning ? "learn.learning" : d.active ? "learn.active" : "learn.off")}</div>
-        <p className="text-[12.5px] text-muted">
+        <div className="text-sm font-semibold">{t(learning ? "learn.learning" : d.active ? "learn.active" : "learn.off")}</div>
+        <p className="text-xs text-muted">
           {learning ? t("learn.progress", { n: d.samples, m: d.needed })
             : t("learn.body", { from: d.base.filled_threshold.toFixed(2), to: d.filled_threshold!.toFixed(2) })}
         </p>

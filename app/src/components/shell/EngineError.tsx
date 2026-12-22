@@ -15,7 +15,7 @@ export function ErrorPanel({ error, onRetry }: { error: Error; onRetry?: () => v
       <PlugZap className="size-8 text-danger" />
       <div className="font-semibold">{down ? t("common.engineDown") : error.message}</div>
       {down && <p className="text-sm text-muted">{desktop ? t("common.engineDownDesktop") : t("common.engineDownHint")}</p>}
-      {down && <pre dir="ltr" className="max-h-40 w-full overflow-auto whitespace-pre-wrap rounded-md bg-surface-2 p-3 text-start text-[11.5px] text-muted">{error.message}</pre>}
+      {down && <pre dir="ltr" className="max-h-40 w-full overflow-auto whitespace-pre-wrap rounded-md bg-surface-2 p-3 text-start text-xs text-muted">{error.message}</pre>}
       <div className="flex gap-2">
         {down && desktop && (
           <Button variant="primary" disabled={busy} onClick={async () => {

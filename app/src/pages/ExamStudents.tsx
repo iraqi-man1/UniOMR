@@ -56,8 +56,8 @@ export function ExamStudentsCard({ examId, enrolled, onChanged }: { examId: numb
       <div className="flex items-start gap-3">
         <span className="flex size-10 shrink-0 items-center justify-center rounded-2xl bg-accent-soft text-accent-strong"><FileSpreadsheet className="size-5" /></span>
         <div className="min-w-0 flex-1">
-          <div className="text-[15px] font-semibold">{t("es.title")}</div>
-          <p className="text-[12.5px] text-muted">{t("es.hint")}</p>
+          <div className="text-base font-semibold">{t("es.title")}</div>
+          <p className="text-xs text-muted">{t("es.hint")}</p>
         </div>
         {enrolled > 0 && <Badge tone="accent">{t("es.count", { n: enrolled })}</Badge>}
       </div>
@@ -74,7 +74,7 @@ export function ExamStudentsCard({ examId, enrolled, onChanged }: { examId: numb
         {enrolled > 0 && <Button variant="ghost" className="text-danger" onClick={clear}><Trash2 />{t("es.clear")}</Button>}
       </div>
       <ProgressLine value={work} label={t("prog.loadingList")} />
-      <p className="text-[11.5px] text-muted">{t("es.format")}</p>
+      <p className="text-xs text-muted">{t("es.format")}</p>
       <StudentsDialog examId={examId} open={open} onClose={() => setOpen(false)} />
     </Card>
   );
@@ -94,7 +94,7 @@ function StudentsDialog({ examId, open, onClose }: { examId: number; open: boole
       <Input autoFocus dir="auto" placeholder={t("pick.placeholder")} value={q} onChange={(e) => setQ(e.target.value)} />
       <div className="mt-3 max-h-[55vh] overflow-auto rounded-lg border border-border">
         {!list ? <div className="p-6"><Spinner /></div> : (
-          <table className="w-full text-[13px]">
+          <table className="w-full text-sm">
             <tbody className="divide-y divide-border">
               {list.slice(0, 300).map((s) => (
                 <tr key={s.id}><td className="tabular w-28 px-3 py-1.5 text-muted" dir="ltr">{s.student_number}</td><td className="px-3 py-1.5" dir="auto">{s.full_name}</td></tr>
@@ -103,7 +103,7 @@ function StudentsDialog({ examId, open, onClose }: { examId: number; open: boole
           </table>
         )}
       </div>
-      {list && list.length > 300 && <p className="mt-2 text-[12px] text-muted">{t("es.more", { n: list.length - 300 })}</p>}
+      {list && list.length > 300 && <p className="mt-2 text-xs text-muted">{t("es.more", { n: list.length - 300 })}</p>}
     </Dialog>
   );
 }

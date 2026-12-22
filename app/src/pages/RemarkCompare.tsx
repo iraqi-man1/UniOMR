@@ -61,7 +61,7 @@ export function RemarkCompare({ examId }: { examId: number }) {
           if (f) await run({ name: f.name, data_base64: await fileToBase64(f) }, {});
         }} />
         {header && file && (
-          <div className="flex flex-wrap items-end gap-3 border-b border-border bg-surface-2/40 px-5 py-3 text-[13px]">
+          <div className="flex flex-wrap items-end gap-3 border-b border-border bg-surface-2/40 px-5 py-3 text-sm">
             <Field label={t("rmk.idCol")} className="w-56">
               <Select value={cols.id ?? ""} onChange={(e) => { const c = { ...cols, id: Number(e.target.value) }; setCols(c); void run(file, c); }}>
                 <option value="" disabled>—</option>
@@ -74,7 +74,7 @@ export function RemarkCompare({ examId }: { examId: number }) {
                 {header.map((h, i) => <option key={i} value={i}>{h || `#${i + 1}`}</option>)}
               </Select>
             </Field>
-            {res && <span className="pb-2 text-[12px] text-muted">{t("rmk.detectedQ", { n: Object.keys(res.detected.questions).length })}</span>}
+            {res && <span className="pb-2 text-xs text-muted">{t("rmk.detectedQ", { n: Object.keys(res.detected.questions).length })}</span>}
           </div>
         )}
         {!res ? (
@@ -88,9 +88,9 @@ export function RemarkCompare({ examId }: { examId: number }) {
               ["rmk.matched", `${res.matched}`, t("rmk.matchedHint", { r: res.students_remark, u: res.students_uniomr })],
             ] as const).map(([k, v, sub]) => (
               <div key={k} className="bg-surface px-5 py-4">
-                <div className="text-[12px] text-muted">{t(k)}</div>
-                <div className="tabular font-display text-[24px] font-bold">{v}</div>
-                <div className="tabular text-[11.5px] text-muted">{sub}</div>
+                <div className="text-xs text-muted">{t(k)}</div>
+                <div className="tabular text-2xl font-semibold">{v}</div>
+                <div className="tabular text-xs text-muted">{sub}</div>
               </div>
             ))}
           </div>
@@ -102,18 +102,18 @@ export function RemarkCompare({ examId }: { examId: number }) {
           <CardHeader title={t("rmk.diffTitle")} description={t("rmk.diffHint")} />
           <ul className="divide-y divide-border">
             {res.students.filter((s) => s.differences.length || (s.score_diff ?? 0) !== 0).map((s) => (
-              <li key={s.student_number} className="flex flex-wrap items-start gap-3 px-5 py-3 text-[13px]">
+              <li key={s.student_number} className="flex flex-wrap items-start gap-3 px-5 py-3 text-sm">
                 <div className="w-56 min-w-0">
                   <div className="truncate font-medium" dir="auto">{s.name ?? "—"}</div>
-                  <div className="tabular text-[11.5px] text-muted">{s.student_number}</div>
+                  <div className="tabular text-xs text-muted">{s.student_number}</div>
                 </div>
-                <div className="tabular w-40 text-[12px]">
+                <div className="tabular w-40 text-xs">
                   UniOMR <b>{s.uniomr_score}</b> · Remark <b>{s.remark_score ?? "—"}</b>
                   {!!s.score_diff && <div className={cn("font-semibold", s.score_diff > 0 ? "text-success" : "text-danger")}>{s.score_diff > 0 ? "+" : ""}{s.score_diff}</div>}
                 </div>
                 <div className="flex min-w-0 flex-1 flex-wrap gap-1.5">
                   {s.differences.map((d) => (
-                    <span key={d.question} className="tabular inline-flex items-center gap-1 rounded-md border border-border bg-surface-2 px-2 py-0.5 text-[12px]" dir="ltr">
+                    <span key={d.question} className="tabular inline-flex items-center gap-1 rounded-md border border-border bg-surface-2 px-2 py-0.5 text-xs" dir="ltr">
                       <b>{t("rs.q")}{d.question}</b>
                       <span className="text-accent-strong">{d.uniomr || "–"}</span>/<span className="text-warning">{d.remark === "*" ? "✱" : d.remark || "–"}</span>
                       {d.reviewed && <Badge tone="accent" className="ms-1">{t("rmk.reviewed")}</Badge>}

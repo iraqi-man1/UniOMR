@@ -56,12 +56,12 @@ export function Hint({ id, title, text, delay = 900 }: { id: string; title: TKey
         <div className="flex items-start gap-2.5">
           <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-accent-soft text-accent-strong"><Lightbulb className="size-4" /></span>
           <div className="min-w-0 flex-1">
-            <div className="text-[13px] font-semibold">{t(title)}</div>
-            <p className="mt-0.5 text-[12.5px] leading-relaxed text-muted">{t(text)}</p>
+            <div className="text-sm font-semibold">{t(title)}</div>
+            <p className="mt-0.5 text-xs leading-relaxed text-muted">{t(text)}</p>
           </div>
           <button type="button" aria-label={t("common.close")} onClick={close} className="rounded p-0.5 text-muted hover:bg-surface-2 hover:text-fg"><X className="size-3.5" /></button>
         </div>
-        <div className="mt-2.5 flex justify-end"><button type="button" onClick={close} className="rounded-md bg-accent px-3 py-1 text-[12px] font-semibold text-accent-fg hover:opacity-90">{t("hint.ok")}</button></div>
+        <div className="mt-2.5 flex justify-end"><button type="button" onClick={close} className="rounded-md bg-accent px-3 py-1 text-xs font-semibold text-accent-fg hover:opacity-90">{t("hint.ok")}</button></div>
       </div>
     </div>,
     portalHost(null),

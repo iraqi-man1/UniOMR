@@ -65,14 +65,14 @@ function Overlay({ c, leaving, onClose }: { c: Celebration; leaving: boolean; on
               style={{ ["--len" as string]: 64, animationDelay: "420ms" }} />
           </svg>
         </div>
-        <h2 className="u-fade font-display text-[22px] font-bold" style={{ animationDelay: "250ms" }}>{c.title}</h2>
-        {c.subtitle && <p className="u-fade mt-1.5 text-[13.5px] text-muted" style={{ animationDelay: "320ms" }}>{c.subtitle}</p>}
+        <h2 className="u-fade font-display text-2xl font-semibold" style={{ animationDelay: "250ms" }}>{c.title}</h2>
+        {c.subtitle && <p className="u-fade mt-1.5 text-sm text-muted" style={{ animationDelay: "320ms" }}>{c.subtitle}</p>}
         {c.stats && (
           <div className="u-stagger mt-5 grid grid-cols-3 gap-2">
             {c.stats.map((s) => (
               <div key={s.label} className="rounded-xl border border-border bg-surface-2/60 px-2 py-2.5">
-                <CountUp value={s.value} duration={900} className={cn("block text-[22px] font-bold leading-none", s.tone && tone[s.tone])} />
-                <span className="mt-1 block text-[11.5px] text-muted">{s.label}</span>
+                <CountUp value={s.value} duration={900} className={cn("block text-2xl font-bold leading-none", s.tone && tone[s.tone])} />
+                <span className="mt-1 block text-xs text-muted">{s.label}</span>
               </div>
             ))}
           </div>
@@ -80,12 +80,12 @@ function Overlay({ c, leaving, onClose }: { c: Celebration; leaving: boolean; on
         <div className="u-fade mt-6 flex flex-wrap justify-center gap-2" style={{ animationDelay: "500ms" }}>
           {c.actions?.map((a) => (
             <button key={a.to} type="button" onClick={() => { onClose(); navigate(a.to); }}
-              className={cn("u-press flex h-10 items-center gap-2 rounded-lg px-4 text-[13.5px] font-semibold",
+              className={cn("u-press flex h-10 items-center gap-2 rounded-lg px-4 text-sm font-semibold",
                 a.primary ? "bg-accent text-accent-fg hover:bg-accent-hover" : "border border-border-strong/80 bg-surface hover:bg-surface-2")}>
               {a.label}{a.primary && <ArrowLeft className="size-4 ltr:rotate-180" />}
             </button>
           ))}
-          <button type="button" onClick={onClose} className="u-press h-10 rounded-lg px-3 text-[13px] text-muted hover:bg-surface-2 hover:text-fg">{t("common.close")}</button>
+          <button type="button" onClick={onClose} className="u-press h-10 rounded-lg px-3 text-sm text-muted hover:bg-surface-2 hover:text-fg">{t("common.close")}</button>
         </div>
       </div>
     </div>

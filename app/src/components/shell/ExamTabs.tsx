@@ -85,7 +85,7 @@ export function ExamTabs({ route }: { route: string[] }) {
             setTabs((cur) => { const a = cur.findIndex((y) => y.id === drag), b = cur.findIndex((y) => y.id === x.id); const n = [...cur]; n.splice(b, 0, n.splice(a, 1)[0]); return n; });
           }}
           onClick={() => navigate(`/${page}/${x.id}`)} onAuxClick={(e) => { if (e.button === 1) close(x); }}
-          className={cn("group flex max-w-[230px] shrink-0 cursor-pointer items-center gap-2 overflow-hidden rounded-t-lg px-3 py-2 text-[12.5px] transition-[max-width,opacity,background-color] duration-200",
+          className={cn("group flex max-w-[230px] shrink-0 cursor-pointer items-center gap-2 overflow-hidden rounded-t-lg px-3 py-2 text-xs transition-[max-width,opacity,background-color] duration-200",
             x.id === id ? "bg-surface font-semibold text-fg" : "text-muted hover:bg-surface-2 hover:text-fg",
             closing === x.id && "max-w-0 px-0 opacity-0", drag === x.id && "opacity-60")}>
           <span className="truncate" dir="auto">{x.name}</span>

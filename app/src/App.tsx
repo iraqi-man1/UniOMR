@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useLayoutEffect, useRef, type ComponentType } from "react";
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type ComponentType } from "react";
 import { FocusExit, Sidebar } from "./components/shell/Sidebar";
 import { TitleBar, useTitleBar } from "./components/shell/WindowControls";
 import { ExamTabs } from "./components/shell/ExamTabs";
@@ -22,35 +22,43 @@ import { PageSkeleton } from "./components/ui/motion";
 // first open of a page is instant there and only briefly shows a skeleton in a
 // browser.
 import { DashboardPage } from "./pages/Dashboard";
-const named = <T,>(load: () => Promise<Record<string, unknown>>, name: string) =>
-  lazy(() => load().then((m) => ({ default: m[name] as ComponentType<T> })));
-const ProfilePage = named(() => import("./pages/Profile"), "ProfilePage");
-const TemplatesPage = named(() => import("./pages/Templates"), "TemplatesPage");
-const DesignerPage = named<{ templateId?: number }>(() => import("./designer/DesignerPage"), "DesignerPage");
-const SettingsPage = named(() => import("./pages/Settings"), "SettingsPage");
-const UpdatesPage = named(() => import("./pages/Updates"), "UpdatesPage");
-const StudentsPage = named(() => import("./pages/Students"), "StudentsPage");
+//
+// A page whose chunk is already here is drawn directly: going through lazy()
+// even then shows the skeleton first, and React keeps a skeleton on screen for
+// at least 300 ms.
+const preload: (() => Promise<unknown>)[] = [];
+const named = <T extends object>(load: () => Promise<Record<string, unknown>>, name: string) => {
+  let ready: ComponentType<T> | undefined;
+  const fetchPage = () => load().then((m) => { ready = m[name] as ComponentType<T>; return { default: ready }; });
+  const Lazy = lazy(fetchPage) as unknown as ComponentType<T>;
+  preload.push(fetchPage);
+  return function Page(props: T) {
+    const [Chosen] = useState(() => ready ?? Lazy); // fixed while the page is open
+    return <Chosen {...props} />;
+  };
+};
+// In the order they are fetched ahead: most used first.
 const ExamsPage = named<{ examId?: number }>(() => import("./pages/Exams"), "ExamsPage");
 const ScanPage = named<{ examId?: number; reviewId?: number }>(() => import("./pages/Scan"), "ScanPage");
-const DualScanPage = named<{ a?: number; b?: number }>(() => import("./pages/DualScan"), "DualScanPage");
 const ResultsPage = named<{ examId?: number }>(() => import("./pages/Results"), "ResultsPage");
 const ReportsPage = named<{ examId?: number }>(() => import("./pages/Results"), "ReportsPage");
+const StudentsPage = named(() => import("./pages/Students"), "StudentsPage");
+const DesignerPage = named<{ templateId?: number }>(() => import("./designer/DesignerPage"), "DesignerPage");
+const TemplatesPage = named(() => import("./pages/Templates"), "TemplatesPage");
+const SettingsPage = named(() => import("./pages/Settings"), "SettingsPage");
+const DualScanPage = named<{ a?: number; b?: number }>(() => import("./pages/DualScan"), "DualScanPage");
+const ProfilePage = named(() => import("./pages/Profile"), "ProfilePage");
+const UpdatesPage = named(() => import("./pages/Updates"), "UpdatesPage");
 
 // Once the first screen is up and the machine is idle, quietly fetch the other
 // pages' chunks so the first time each is opened it appears at once, with no
 // skeleton. Spread out so a weak machine is never busy all at once.
-const PRELOAD = [
-  () => import("./pages/Exams"), () => import("./pages/Scan"), () => import("./pages/Results"),
-  () => import("./pages/Students"), () => import("./designer/DesignerPage"),
-  () => import("./pages/Templates"), () => import("./pages/Settings"),
-  () => import("./pages/DualScan"), () => import("./pages/Profile"), () => import("./pages/Updates"),
-];
 function preloadPagesWhenIdle() {
   const idle = window.requestIdleCallback ?? ((cb: () => void) => window.setTimeout(cb, 1));
   let i = 0;
   const step = () => {
-    if (i >= PRELOAD.length) return;
-    PRELOAD[i++]().catch(() => {}).finally(() => idle(step));
+    if (i >= preload.length) return;
+    preload[i++]().catch(() => {}).finally(() => idle(step));
   };
   idle(step);
 }

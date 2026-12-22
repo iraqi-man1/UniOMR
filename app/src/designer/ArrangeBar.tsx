@@ -23,7 +23,7 @@ export function ArrangeBar({ count, locked, canSize, onAlign, onLock, onCopy, on
   );
   return (
     <div className="space-y-2 border-b border-border px-4 py-3">
-      <div className="flex items-center justify-between text-[12px] text-muted">
+      <div className="flex items-center justify-between text-xs text-muted">
         <span>{multi ? t("ed.selectedN", { n: count }) : t("ed.alignPage")}</span>
       </div>
       <div dir="ltr" className="flex flex-wrap items-center gap-0.5">

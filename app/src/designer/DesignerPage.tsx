@@ -102,6 +102,7 @@ function DesignerLoaded({ tpl, toast }: { tpl: Template; toast: ReturnType<typeo
   const [zoom, setZoom] = useState(1);
   const [preview, setPreview] = useState<{ png: string; layout: Layout; issues: Issue[] }>();
   const [rendering, setRendering] = useState(false);
+  const drawn = useRef(false);
   const [save, setSave] = useState<SaveState>("saved");
   const [exportOpen, setExportOpen] = useState(false);
   const [check, setCheck] = useState<{ running: boolean; result?: SelfTestResult; error?: string }>();
@@ -132,7 +133,8 @@ function DesignerLoaded({ tpl, toast }: { tpl: Template; toast: ReturnType<typeo
       } finally {
         if (alive) setRendering(false);
       }
-    }, 220);
+    }, drawn.current ? 220 : 0); // the first drawing doesn't wait for more edits
+    drawn.current = true;
     return () => {
       alive = false;
       clearTimeout(h);
@@ -395,7 +397,7 @@ function DesignerLoaded({ tpl, toast }: { tpl: Template; toast: ReturnType<typeo
           onChange={(e) => setName(e.target.value)}
           onBlur={saveName}
           onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()}
-          className="me-2 h-8 w-60 rounded-md border border-transparent bg-transparent px-2 text-[15px] font-semibold hover:border-border focus:border-accent focus:outline-none"
+          className="me-2 h-8 w-60 rounded-md border border-transparent bg-transparent px-2 text-base font-semibold hover:border-border focus:border-accent focus:outline-none"
         />
         <SaveIndicator state={save} />
         {save === "failed" && <Button size="sm" variant="ghost" onClick={() => hist.set((d) => ({ ...d }))}>{t("common.retry")}</Button>}
@@ -406,7 +408,7 @@ function DesignerLoaded({ tpl, toast }: { tpl: Template; toast: ReturnType<typeo
         <Button size="icon" variant="ghost" title={t("des.zoomOut")} aria-label={t("des.zoomOut")} onClick={() => setZoom((z) => Math.max(0.3, +(z - 0.15).toFixed(2)))}><Minus /></Button>
         <input type="range" min={30} max={300} step={5} value={Math.round(zoom * 100)} aria-label={t("sd.zoom")} title={t("sd.zoom")}
           onChange={(e) => setZoom(Number(e.target.value) / 100)} className="w-24 accent-[var(--accent)]" />
-        <span className="tabular w-11 text-center text-[12.5px] text-muted">{Math.round(zoom * 100)}%</span>
+        <span className="tabular w-11 text-center text-xs text-muted">{Math.round(zoom * 100)}%</span>
         <Button size="icon" variant="ghost" title={t("des.zoomIn")} aria-label={t("des.zoomIn")} onClick={() => setZoom((z) => Math.min(3, +(z + 0.15).toFixed(2)))}><Plus /></Button>
         <Button size="icon" variant="ghost" title={t("des.zoomFit")} aria-label={t("des.zoomFit")} onClick={fit}><Maximize /></Button>
         <div className="mx-1 h-5 w-px bg-border" />
@@ -468,12 +470,12 @@ function DesignerLoaded({ tpl, toast }: { tpl: Template; toast: ReturnType<typeo
             )}
             {tab === "block" && (
               selection.length > 1 ? (
-                <p className="px-4 py-3 text-[12.5px] text-muted">{t("ed.multiHint")}</p>
+                <p className="px-4 py-3 text-xs text-muted">{t("ed.multiHint")}</p>
               ) : selBlock ? (
                 <Inspector key={selBlock.id} block={selBlock} page={{ W: design.page.orientation === "landscape" ? 297 : 210, margin: design.page.margin, width: preview?.layout.blocks.find((r) => r.id === selBlock.id)?.w }}
                   onChange={(p) => changeBlock(selBlock.id, p)} onDelete={() => deleteBlock(selBlock.id)} />
               ) : (
-                <div className="space-y-3 p-5 text-[13px] text-muted">
+                <div className="space-y-3 p-5 text-sm text-muted">
                   <p>{t("sd.selectHint")}</p>
                   <BlockList design={design} selected={selected} issues={issues} onSelect={setSelected} />
                 </div>
@@ -483,7 +485,7 @@ function DesignerLoaded({ tpl, toast }: { tpl: Template; toast: ReturnType<typeo
               <>
                 <PageSettings design={design} onChange={hist.set} />
                 <BlockList design={design} selected={selected} issues={issues} onSelect={setSelected} />
-                <p className="px-4 py-3 text-[11.5px] text-muted">{t("sd.guidesHint")}</p>
+                <p className="px-4 py-3 text-xs text-muted">{t("sd.guidesHint")}</p>
               </>
             )}
           </div>
@@ -495,19 +497,19 @@ function DesignerLoaded({ tpl, toast }: { tpl: Template; toast: ReturnType<typeo
         {/* Layout check: hidden until asked for. */}
         <div className="pointer-events-none absolute bottom-4 end-5 flex flex-col items-end gap-2">
           {showIssues && (
-            <div role="dialog" aria-label={t("des.issues")} className="pointer-events-auto w-[360px] overflow-hidden rounded-xl border border-border bg-surface shadow-[0_18px_48px_-12px_rgb(15_23_42/0.35)]">
+            <div role="dialog" aria-label={t("des.issues")} className="pointer-events-auto w-[360px] overflow-hidden rounded-xl border border-border bg-surface shadow-lg">
               <div className="flex items-center justify-between border-b border-border px-4 py-2.5">
-                <span className="text-[13px] font-semibold">{t("des.issues")}</span>
-                {preview && <span className="mono text-[11px] text-muted">{preview.layout.layout_id}</span>}
+                <span className="text-sm font-semibold">{t("des.issues")}</span>
+                {preview && <span className="mono text-2xs text-muted">{preview.layout.layout_id}</span>}
               </div>
               <div className="max-h-72 overflow-y-auto">
                 {issues.length ? <IssuesList issues={issues} onSelect={(id) => { setSelected(id ?? undefined); setShowIssues(false); }} />
-                  : <p className="flex items-center gap-2 px-4 py-4 text-[13px] text-success"><CheckCircle2 className="size-4" />{t("sd.statusOk")}</p>}
+                  : <p className="flex items-center gap-2 px-4 py-4 text-sm text-success"><CheckCircle2 className="size-4" />{t("sd.statusOk")}</p>}
               </div>
             </div>
           )}
           <button type="button" onClick={() => setShowIssues((v) => !v)} aria-expanded={showIssues}
-            className={cn("pointer-events-auto flex items-center gap-2 rounded-full border bg-surface/95 px-3.5 py-2 text-[12.5px] font-medium shadow-[0_6px_20px_-6px_rgb(15_23_42/0.35)] backdrop-blur transition-colors hover:bg-surface",
+            className={cn("pointer-events-auto flex items-center gap-2 rounded-full border bg-surface/95 px-3.5 py-2 text-xs font-medium shadow-lg backdrop-blur transition-colors hover:bg-surface",
               errors ? "border-danger/40 text-danger" : issues.length ? "border-warning/40 text-warning" : "border-border text-success")}>
             {errors ? <XCircle className="size-4" /> : <CheckCircle2 className="size-4" />}
             {errors ? t("sd.statusErrors", { n: errors }) : issues.length ? t("sd.statusWarnings", { n: issues.length }) : t("sd.checkOk")}
@@ -521,8 +523,8 @@ function DesignerLoaded({ tpl, toast }: { tpl: Template; toast: ReturnType<typeo
       <ExportDialog open={exportOpen} templateId={tpl.id} templateName={name} onClose={() => setExportOpen(false)}
         versions={(() => { const v = design.blocks.find((b) => b.type === "version_grid"); return v && v.type === "version_grid" ? "ABCD".slice(0, v.versions).split("") : []; })()} />
       <Dialog open={!!check} onClose={() => setCheck(undefined)} title={t("des.check")} footer={<Button onClick={() => setCheck(undefined)}>{t("common.close")}</Button>}>
-        {check?.running && <div className="flex items-center gap-3 py-6 text-[13.5px] text-muted"><Spinner />{t("des.checkRunning")}</div>}
-        {check?.error && <p className="text-[13.5px] text-danger">{check.error}</p>}
+        {check?.running && <div className="flex items-center gap-3 py-6 text-sm text-muted"><Spinner />{t("des.checkRunning")}</div>}
+        {check?.error && <p className="text-sm text-danger">{check.error}</p>}
         {check?.result && <SelfTestView result={check.result} />}
       </Dialog>
     </div>
@@ -544,13 +546,13 @@ function SaveIndicator({ state }: { state: SaveState }) {
     failed: [t("des.saveFailed"), "text-danger"],
   };
   const [label, cls] = map[state];
-  return <span className={cn("text-[12px]", cls)} role="status">{label}</span>;
+  return <span className={cn("text-xs", cls)} role="status">{label}</span>;
 }
 
 function SelfTestView({ result }: { result: SelfTestResult }) {
   const { t } = useI18n();
   return (
-    <div className="space-y-3 text-[13px]">
+    <div className="space-y-3 text-sm">
       <div className={cn("flex items-center gap-2 font-semibold", result.passed ? "text-success" : "text-danger")}>
         {result.passed ? <CheckCircle2 className="size-5" /> : <XCircle className="size-5" />}
         {result.passed ? t("des.checkPassed") : t("des.checkFailed")}
@@ -562,13 +564,13 @@ function SelfTestView({ result }: { result: SelfTestResult }) {
               {s.ok ? <CheckCircle2 className="size-4 text-success" /> : <XCircle className="size-4 text-danger" />}
               {t(`des.checkScenario.${s.scenario}` as TKey)}
             </span>
-            <span className="tabular text-[12px] text-muted">
+            <span className="tabular text-xs text-muted">
               {s.error ?? `${s.silent_errors} ${t("des.checkWrong")} · ${s.needs_review} ${t("des.checkReview")}${s.student_id_ok === false ? " · ID ✗" : ""}${s.qr_ok === false ? " · QR ✗" : ""}`}
             </span>
           </li>
         ))}
       </ul>
-      <p className="text-[12px] text-muted">{t("des.checkNote")}</p>
+      <p className="text-xs text-muted">{t("des.checkNote")}</p>
     </div>
   );
 }

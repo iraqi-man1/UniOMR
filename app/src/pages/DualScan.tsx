@@ -118,15 +118,15 @@ function Column({ slot, examId, other, exams, onPick, onFiles, waiting }: {
   return (
     <section className="flex min-w-0 flex-col gap-4">
       <div className="flex items-center gap-3">
-        <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-accent text-[15px] font-bold text-accent-fg">{slot + 1}</span>
+        <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-accent text-base font-bold text-accent-fg">{slot + 1}</span>
         <Select aria-label={t("dual.exam", { n: slot + 1 })} className="min-w-0 flex-1" value={examId ?? ""} onChange={(e) => onPick(Number(e.target.value))}>
           {!examId && <option value="">—</option>}
           {exams.filter((e) => e.id !== other).map((e) => <option key={e.id} value={e.id}>{e.name}{e.exam_date ? ` · ${e.exam_date}` : ""}</option>)}
         </Select>
       </div>
       {!examId ? (
-        <Card className="border-dashed p-8 text-center text-[13px] text-muted">{!exams.length ? <Spinner /> : t(exams.length < 2 ? "dual.needTwo" : "dual.pickHere")}</Card>
-      ) : exam.error ? <Card className="p-8 text-center text-[13px] text-danger">{exam.error.message}</Card> : !x ? <Card className="p-8 text-center"><Spinner /></Card> : (
+        <Card className="border-dashed p-8 text-center text-sm text-muted">{!exams.length ? <Spinner /> : t(exams.length < 2 ? "dual.needTwo" : "dual.pickHere")}</Card>
+      ) : exam.error ? <Card className="p-8 text-center text-sm text-danger">{exam.error.message}</Card> : !x ? <Card className="p-8 text-center"><Spinner /></Card> : (
         <>
           <KeySheetCard examId={x.id} versions={x.version_letters} keyBy={x.key_by} keyedBy={x.keyed_by_version} keyed={x.keyed_questions} total={x.question_count}
             onSaved={() => { void exam.reload(); void papers.reload(); }} />
@@ -140,12 +140,12 @@ function Column({ slot, examId, other, exams, onPick, onFiles, waiting }: {
             <div className="flex items-start gap-3">
               <span className="flex size-10 shrink-0 items-center justify-center rounded-2xl bg-accent-soft text-accent-strong"><ScanLine className="size-5" /></span>
               <div className="min-w-0 flex-1">
-                <div className="truncate text-[15px] font-semibold" dir="auto">{t("dual.sheetsOf", { name: x.name })}</div>
-                <p className="text-[12.5px] text-muted">{t("dual.dropHint")}</p>
+                <div className="truncate text-base font-semibold" dir="auto">{t("dual.sheetsOf", { name: x.name })}</div>
+                <p className="text-xs text-muted">{t("dual.dropHint")}</p>
               </div>
             </div>
-            {!keyed && <p className="rounded-md bg-warning/15 px-3 py-2 text-[12.5px] text-warning">{t("dual.noKey")}</p>}
-            <div className="flex flex-wrap gap-2 text-[12.5px]">
+            {!keyed && <p className="rounded-md bg-warning/15 px-3 py-2 text-xs text-warning">{t("dual.noKey")}</p>}
+            <div className="flex flex-wrap gap-2 text-xs">
               <Badge tone="accent">{t("grid.papersN", { n: rows.length })}</Badge>
               {ready > 0 && <Badge tone="success"><CheckCircle2 className="size-3" />{t("dual.ready", { n: ready })}</Badge>}
               {review > 0 && <Badge tone="warning">{t("dual.review", { n: review })}</Badge>}

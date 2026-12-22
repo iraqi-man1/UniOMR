@@ -1,5 +1,9 @@
 import { clsx, type ClassValue } from "clsx";
-import { twMerge } from "tailwind-merge";
+import { extendTailwindMerge } from "tailwind-merge";
+
+// The app's own smallest text size (see index.css); without this the merger
+// would take "text-2xs" for a colour and drop the real one.
+const twMerge = extendTailwindMerge({ extend: { classGroups: { "font-size": [{ text: ["2xs"] }] } } });
 
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));

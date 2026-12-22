@@ -1,0 +1,53 @@
+# UniOMR visual system
+
+**The marked answer sheet.** The app looks like what it works with: white sheets
+on a pale sage desk (the light green answer sheets are often printed in, because
+scanners don't see it), bottle green ink and the gold of the logo's header.
+
+The values live in `app/src/index.css`. Use the tokens, not hex values.
+
+## Colour
+
+| Token | Light | Dark | Use |
+|---|---|---|---|
+| `bg` | `#eef2ee` | `#0d1411` | the desk behind everything |
+| `surface` | `#ffffff` | `#141d19` | sheets: cards, dialogs, fields |
+| `fg` / `muted` | `#12241c` / `#50625a` | `#e5ece8` / `#98a99f` | text / secondary text |
+| `accent` | `#17694a` | `#5fc08f` | the main action, the chosen option |
+| `sidebar` | `#0f3d2a` | `#0a1f16` | navigation |
+| `gold` | `#f0c869` | same | "you are here", and the count waiting for you |
+| `warning` | `#8a5a0c` | `#efc05f` | needs attention |
+
+- Gold is only for the navigation. It is not a decoration for cards or buttons.
+- The user can pick another ink (blue, orange, graphite). Each has its own
+  navigation colour and the neutral greys.
+- Text has at least 4.5:1 contrast, outlines of fields and bubbles 3:1.
+
+## The bubble
+
+A choice is made as on paper: the bubble of the chosen option is shaded
+(`Segmented`, `.u-bubble`). An exam's progress is a row of four bubbles
+(`ExamSteps`). Use a bubble only for "one of these" or "this step is done".
+
+## Type
+
+- **Alexandria 600** for page and dialog titles and the name UniOMR. Its bowls
+  are round like the bubbles.
+- **IBM Plex Sans Arabic** for everything else. The printed sheets use it too.
+
+Seven sizes: `2xs` 11, `xs` 12.5, `sm` 13.5, `base` 15, `lg` 17, `xl` 20, `2xl` 23.
+Running text and controls are `sm`. Don't write sizes such as `text-[13px]`.
+
+## Shape
+
+Fields and buttons 6 px, cards 8 px, dialogs 10 px. Cards have a border and no
+shadow. Shadows are for things that float: `shadow-lg` for menus and bars,
+`shadow-2xl` for dialogs.
+
+## Speed
+
+- The splash never holds back a screen that is ready.
+- Pages are separate chunks, fetched ahead when the machine is idle.
+- Long lists draw only the rows in view (`VirtualRows`), and only redraw when
+  new rows come in.
+- "Lite" mode (Settings → Performance) turns off blur and endless animations.

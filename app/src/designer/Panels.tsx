@@ -13,7 +13,7 @@ export function Section({ title, children, defaultOpen = true }: { title: ReactN
   const [open, setOpen] = useState(defaultOpen);
   return (
     <section className="border-b border-border">
-      <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} className="flex w-full items-center justify-between px-4 py-2.5 text-[12px] font-semibold uppercase tracking-wider text-muted hover:text-fg">
+      <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} className="flex w-full items-center justify-between px-4 py-2.5 text-xs font-semibold uppercase tracking-wider text-muted hover:text-fg">
         {title}
         <ChevronDown aria-hidden className={cn("size-4 transition-transform", !open && "-rotate-90 rtl:rotate-90")} />
       </button>
@@ -24,7 +24,7 @@ export function Section({ title, children, defaultOpen = true }: { title: ReactN
 
 function Row({ label, children }: { label: ReactNode; children: ReactNode }) {
   return (
-    <label className="grid grid-cols-[1fr_auto] items-center gap-3 text-[13px]">
+    <label className="grid grid-cols-[1fr_auto] items-center gap-3 text-sm">
       <span className="text-fg/85">{label}</span>
       <div className="w-[136px]">{children}</div>
     </label>
@@ -49,11 +49,11 @@ export function PageSettings({ design, onChange }: { design: Design; onChange: (
   return (
     <>
       <Section title={t("des.page")}>
-        <div className="flex flex-col gap-1.5 text-[13px]">
+        <div className="flex flex-col gap-1.5 text-sm">
           <span>{t("des.orientation")}</span>
           <Segmented value={design.page.orientation} onChange={(v) => setPage({ orientation: v })} options={[{ value: "portrait", label: t("tpl.portrait") }, { value: "landscape", label: t("tpl.landscape") }]} />
         </div>
-        <div className="flex flex-col gap-1.5 text-[13px]">
+        <div className="flex flex-col gap-1.5 text-sm">
           <span>{t("des.language")}</span>
           <Select value={design.language} onChange={(e) => onChange({ ...design, language: e.target.value as Design["language"] })} className="h-9">
             <option value="bilingual">{t("tpl.lang.bilingual")}</option>
@@ -75,7 +75,7 @@ export function PageSettings({ design, onChange }: { design: Design; onChange: (
               <Field2 label={t("des.examDate")}><Input dir="auto" className="h-9" value={h.exam_date} onChange={(e) => setHeader({ exam_date: e.target.value })} /></Field2>
             </div>
             <Num label={t("des.height")} value={h.height} min={14} max={80} step={1} onChange={(v) => setHeader({ height: v })} />
-            <div className="flex flex-col gap-1.5 text-[13px]">
+            <div className="flex flex-col gap-1.5 text-sm">
               <span>{t("des.direction")}</span>
               <Segmented value={h.direction} onChange={(v) => setHeader({ direction: v })} options={[{ value: "rtl", label: "RTL ←" }, { value: "ltr", label: "LTR →" }]} />
             </div>
@@ -114,7 +114,7 @@ export function PageSettings({ design, onChange }: { design: Design; onChange: (
 
 function Field2({ label, children }: { label: ReactNode; children: ReactNode }) {
   return (
-    <label className="flex flex-col gap-1 text-[13px]">
+    <label className="flex flex-col gap-1 text-sm">
       <span className="text-fg/85">{label}</span>
       {children}
     </label>
@@ -135,7 +135,7 @@ export function BlockList({ design, selected, issues, onSelect }: { design: Desi
               <button
                 type="button"
                 onClick={() => onSelect(b.id)}
-                className={cn("flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-start text-[13px]", selected === b.id ? "bg-accent-soft text-accent-strong" : "hover:bg-surface-2")}
+                className={cn("flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-start text-sm", selected === b.id ? "bg-accent-soft text-accent-strong" : "hover:bg-surface-2")}
               >
                 <Icon className="size-4 shrink-0 text-muted" />
                 <span className="flex-1 truncate">{blockTitle(b, t)}</span>
@@ -159,14 +159,14 @@ const INFO_LABELS: Record<InfoKey, string> = {
 
 export function Inspector({ block, page, onChange, onDelete }: { block?: Block; page?: { W: number; margin: number; width?: number }; onChange: (patch: Partial<Block>) => void; onDelete: () => void }) {
   const { t } = useI18n();
-  if (!block) return <p className="px-4 py-4 text-[13px] leading-relaxed text-muted">{t("des.selectHint")}</p>;
+  if (!block) return <p className="px-4 py-4 text-sm leading-relaxed text-muted">{t("des.selectHint")}</p>;
   const set = <K extends Block>(p: Partial<K>) => onChange(p as Partial<Block>);
   const Icon = BLOCK_ICON[block.type];
   return (
     <div className="flex flex-col gap-3 px-4 pb-4 pt-3">
-      <div className="flex items-center gap-2 pt-1 text-[14px] font-semibold"><Icon className="size-4 text-accent" />{blockTitle(block, t)}</div>
+      <div className="flex items-center gap-2 pt-1 text-sm font-semibold"><Icon className="size-4 text-accent" />{blockTitle(block, t)}</div>
       {page && (
-        <div className="flex flex-col gap-1.5 text-[13px]">
+        <div className="flex flex-col gap-1.5 text-sm">
           <span className="text-fg/85">{t("sd.placeOnPage")}</span>
           <div className="grid grid-cols-3 gap-1.5">
             {(["right", "center", "left"] as const).map((side) => {
@@ -174,7 +174,7 @@ export function Inspector({ block, page, onChange, onDelete }: { block?: Block; 
               const x = side === "left" ? page.margin : side === "right" ? page.W - page.margin - w : (page.W - w) / 2;
               return (
                 <button key={side} type="button" onClick={() => onChange({ x: +x.toFixed(2) })}
-                  className="rounded-xl border border-border px-2 py-1.5 text-[12.5px] hover:border-accent hover:bg-accent-soft">
+                  className="rounded-xl border border-border px-2 py-1.5 text-xs hover:border-accent hover:bg-accent-soft">
                   {t(`sd.${side}` as TKey)}
                 </button>
               );
@@ -182,7 +182,7 @@ export function Inspector({ block, page, onChange, onDelete }: { block?: Block; 
           </div>
         </div>
       )}
-      <details className="group rounded-xl border border-border px-3 py-2 text-[13px]">
+      <details className="group rounded-xl border border-border px-3 py-2 text-sm">
         <summary className="cursor-pointer select-none text-muted">{t("sd.advanced")}</summary>
         <div className="mt-2 grid grid-cols-2 gap-2">
           <Field2 label={t("des.x")}><NumberInput value={block.x} step={0.5} onChange={(v) => onChange({ x: v })} /></Field2>
@@ -226,7 +226,7 @@ export function Inspector({ block, page, onChange, onDelete }: { block?: Block; 
             <Segmented value={String(block.versions)} onChange={(v) => set<VersionGridBlock>({ versions: Number(v) })}
               options={["2", "3", "4"].map((n) => ({ value: n, label: "ABCD".slice(0, Number(n)).split("").join(" ") }))} />
           </Field2>
-          <p className="text-[12px] text-muted">{t("des.versionsHint")}</p>
+          <p className="text-xs text-muted">{t("des.versionsHint")}</p>
           <Num label={t("des.bubbleD")} value={block.bubble_d} min={3} max={8} onChange={(v) => set<VersionGridBlock>({ bubble_d: v })} />
         </>
       )}
@@ -322,13 +322,13 @@ export function issueText(i: Issue, t: (k: TKey) => string) {
 export function IssuesList({ issues, onSelect }: { issues: Issue[]; onSelect: (id: string) => void }) {
   const { t } = useI18n();
   if (!issues.length)
-    return <p className="flex items-start gap-2 px-4 py-3 text-[13px] text-success"><CheckCircle2 className="mt-0.5 size-4 shrink-0" />{t("des.noIssues")}</p>;
+    return <p className="flex items-start gap-2 px-4 py-3 text-sm text-success"><CheckCircle2 className="mt-0.5 size-4 shrink-0" />{t("des.noIssues")}</p>;
   const sorted = [...issues].sort((a, b) => (a.level === b.level ? 0 : a.level === "error" ? -1 : 1));
   return (
     <ul className="flex flex-col gap-1 px-2 pb-3">
       {sorted.map((i, n) => (
         <li key={n}>
-          <button type="button" disabled={!i.block} onClick={() => i.block && onSelect(i.block)} className="flex w-full items-start gap-2 rounded-md px-2 py-1.5 text-start text-[12.5px] leading-snug hover:bg-surface-2 disabled:hover:bg-transparent">
+          <button type="button" disabled={!i.block} onClick={() => i.block && onSelect(i.block)} className="flex w-full items-start gap-2 rounded-md px-2 py-1.5 text-start text-xs leading-snug hover:bg-surface-2 disabled:hover:bg-transparent">
             {i.level === "error" ? <AlertCircle className="mt-0.5 size-3.5 shrink-0 text-danger" /> : <AlertTriangle className="mt-0.5 size-3.5 shrink-0 text-warning" />}
             <span>{issueText(i, t)}</span>
           </button>
@@ -345,8 +345,8 @@ function AutoDigits({ current, onSet }: { current: number; onSet: (n: number) =>
   useEffect(() => {
     api.students.idLength().then((r) => setDigits(r.digits)).catch(() => setDigits(null));
   }, []);
-  if (!digits) return <p className="text-[12px] text-muted">{t("des.digitsHint")}</p>;
-  if (digits === current) return <p className="text-[12px] text-accent-strong">{t("des.digitsMatch").replace("{n}", String(digits))}</p>;
+  if (!digits) return <p className="text-xs text-muted">{t("des.digitsHint")}</p>;
+  if (digits === current) return <p className="text-xs text-accent-strong">{t("des.digitsMatch").replace("{n}", String(digits))}</p>;
   return (
     <Button size="sm" variant="secondary" className="w-full" onClick={() => onSet(digits)}>
       {t("des.digitsAuto").replace("{n}", String(digits))}

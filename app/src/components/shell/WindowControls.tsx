@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { isTauri } from "@/lib/engine";
 import { useI18n } from "@/lib/i18n";
 import { useNavPrefs } from "@/lib/navprefs";
+import { BrandMark } from "@/components/BrandMark";
 import { cn } from "@/lib/utils";
 
 /** The window has no Windows title bar (decorations: false); UniOMR draws
@@ -68,9 +69,9 @@ export function TitleBar() {
   if (!useTitleBar()) return null;
   return (
     <div data-tauri-drag-region dir="ltr" className="relative z-50 flex h-8 shrink-0 select-none items-center bg-sidebar ps-3 text-sidebar-muted">
-      <span data-tauri-drag-region className="pointer-events-none flex items-center gap-2 text-[12px]">
-        <img src="/icon.svg" alt="" className="size-4 rounded-[4px]" onError={(e) => { e.currentTarget.style.display = "none"; }} />
-        <b className="font-display text-[12.5px] font-bold text-sidebar-strong">UniOMR</b>
+      <span data-tauri-drag-region className="pointer-events-none flex items-center gap-2 text-xs">
+        <BrandMark className="size-4" />
+        <b className="font-display text-xs font-semibold text-sidebar-strong">UniOMR</b>
         <span dir="ltr" className="tabular opacity-70">v{__APP_VERSION__}</span>
       </span>
       <div data-tauri-drag-region className="h-full flex-1" />

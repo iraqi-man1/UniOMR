@@ -128,30 +128,30 @@ export function CommandPalette() {
               else if (e.key === "Enter") { e.preventDefault(); items[sel]?.go(); }
               else if (e.key === "Escape") { e.preventDefault(); setOpen(false); }
             }}
-            className="h-13 flex-1 bg-transparent text-[15px] outline-none placeholder:text-muted" />
-          <kbd className="rounded border border-border bg-surface-2 px-1.5 py-0.5 text-[10.5px] text-muted">Esc</kbd>
+            className="h-13 flex-1 bg-transparent text-base outline-none placeholder:text-muted" />
+          <kbd className="rounded border border-border bg-surface-2 px-1.5 py-0.5 text-2xs text-muted">Esc</kbd>
         </div>
         <ul ref={listRef} className="max-h-[52vh] overflow-y-auto p-2" role="listbox">
-          {items.length === 0 && <li className="px-3 py-8 text-center text-[13px] text-muted">{t("pal.none")}</li>}
+          {items.length === 0 && <li className="px-3 py-8 text-center text-sm text-muted">{t("pal.none")}</li>}
           {items.map((it, i) => {
             const head = it.group !== lastGroup;
             lastGroup = it.group;
             return (
               <li key={it.id} className="u-fade" style={{ animationDelay: `${Math.min(i, 10) * 18}ms` }}>
-                {head && <div className="px-3 pb-1 pt-2.5 text-[11px] font-semibold tracking-wide text-muted">{it.group}</div>}
+                {head && <div className="px-3 pb-1 pt-2.5 text-2xs font-semibold tracking-wide text-muted">{it.group}</div>}
                 <button type="button" data-i={i} role="option" aria-selected={i === sel} onMouseMove={() => setSel(i)} onClick={it.go}
-                  className={cn("flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-start text-[13.5px] transition-colors",
+                  className={cn("flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-start text-sm transition-colors",
                     i === sel ? "bg-accent-soft text-accent-strong" : "text-fg")}>
                   <span className={cn("flex size-7 shrink-0 items-center justify-center rounded-md border [&_svg]:size-4", i === sel ? "border-accent/30 bg-surface" : "border-border bg-surface-2 text-muted")}>{it.icon}</span>
                   <span className="flex-1 truncate" dir="auto">{it.label}</span>
-                  {it.hint && <span className="tabular text-[12px] text-muted" dir="ltr">{it.hint}</span>}
+                  {it.hint && <span className="tabular text-xs text-muted" dir="ltr">{it.hint}</span>}
                   {i === sel && <CornerDownLeft className="size-3.5 opacity-70" />}
                 </button>
               </li>
             );
           })}
         </ul>
-        <div className="flex items-center gap-4 border-t border-border bg-surface-2/60 px-4 py-2 text-[11.5px] text-muted">
+        <div className="flex items-center gap-4 border-t border-border bg-surface-2/60 px-4 py-2 text-xs text-muted">
           <span><kbd className="font-sans">↑↓</kbd> {t("pal.move")}</span>
           <span><kbd className="font-sans">Enter</kbd> {t("pal.open")}</span>
           <span className="ms-auto" dir="ltr">Ctrl K</span>

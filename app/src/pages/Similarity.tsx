@@ -16,7 +16,7 @@ export function SimilarityView({ examId }: { examId: number }) {
     <div className="space-y-4">
       <Card>
         <CardHeader title={t("sim.title")} description={t("sim.hint")}
-          actions={<span className="tabular text-[12.5px] text-muted">{t("sim.compared", { n: data.pairs_compared })}</span>} />
+          actions={<span className="tabular text-xs text-muted">{t("sim.compared", { n: data.pairs_compared })}</span>} />
         {!data.pairs.length ? (
           <EmptyState icon={<ShieldCheck />} title={t("sim.none")} body={t("sim.noneHint")} />
         ) : (
@@ -25,7 +25,7 @@ export function SimilarityView({ examId }: { examId: number }) {
           </ul>
         )}
       </Card>
-      <p className="text-[12px] leading-relaxed text-muted">{t("sim.method")}</p>
+      <p className="text-xs leading-relaxed text-muted">{t("sim.method")}</p>
     </div>
   );
 }
@@ -36,7 +36,7 @@ function PairRow({ p }: { p: SimilarityPair }) {
   const who = (x: SimilarityPair["a"]) => (
     <span className="min-w-0">
       <span dir="auto" className="font-medium">{x.name ?? t("rs.unknownStudent")}</span>
-      <span className="tabular ms-2 text-[12px] text-muted">{x.number ?? "—"}{x.serial ? ` · #${x.serial}` : ""} · {x.percentage}%</span>
+      <span className="tabular ms-2 text-xs text-muted">{x.number ?? "—"}{x.serial ? ` · #${x.serial}` : ""} · {x.percentage}%</span>
     </span>
   );
   const same = new Set(p.questions);
@@ -45,8 +45,8 @@ function PairRow({ p }: { p: SimilarityPair }) {
       <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open} className="flex w-full items-center gap-3 px-5 py-3 text-start hover:bg-surface-2/60">
         {p.level === "high" ? <ShieldAlert className="size-5 shrink-0 text-danger" /> : <ShieldAlert className="size-5 shrink-0 text-warning" />}
         <Badge tone={p.level === "high" ? "danger" : "warning"}>{t(p.level === "high" ? "sim.high" : "sim.check")}</Badge>
-        <div className="flex min-w-0 flex-1 flex-col gap-0.5 text-[13.5px]">{who(p.a)}{who(p.b)}</div>
-        <div className="hidden text-end text-[12.5px] sm:block">
+        <div className="flex min-w-0 flex-1 flex-col gap-0.5 text-sm">{who(p.a)}{who(p.b)}</div>
+        <div className="hidden text-end text-xs sm:block">
           <div><b className="tabular">{p.identical_wrong}</b> {t("sim.identical")}</div>
           <div className="text-muted">{t("sim.expected", { n: p.expected })}</div>
         </div>
@@ -54,7 +54,7 @@ function PairRow({ p }: { p: SimilarityPair }) {
       </button>
       {open && (
         <div className="space-y-2 bg-surface-2/40 px-5 py-3">
-          <div className="flex flex-wrap gap-x-5 gap-y-1 text-[12px] text-muted">
+          <div className="flex flex-wrap gap-x-5 gap-y-1 text-xs text-muted">
             <span>{t("sim.bothWrong")}: <b className="tabular text-fg">{p.both_wrong}</b></span>
             <span>{t("sim.differences")}: <b className="tabular text-fg">{p.differences}</b></span>
             <span>z: <b className="tabular text-fg">{p.z}</b></span>
@@ -63,7 +63,7 @@ function PairRow({ p }: { p: SimilarityPair }) {
           </div>
           {/* Answer strips: identical wrong answers in red. */}
           <div dir="ltr" className="overflow-x-auto">
-            <table className="border-separate border-spacing-0 text-[11.5px]">
+            <table className="border-separate border-spacing-0 text-xs">
               <tbody>
                 {([["#", null], [t("sim.key"), p.key], [p.a.name ?? "1", p.answers_a], [p.b.name ?? "2", p.answers_b]] as [string, string | null][]).map(([label, str], ri) => (
                   <tr key={ri}>

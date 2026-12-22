@@ -54,7 +54,7 @@ export function TooltipLayer() {
   }, []);
   if (!tip) return null;
   return createPortal(
-    <div role="tooltip" className="pointer-events-none fixed z-[200] max-w-72 rounded-md bg-[#161b24] px-2.5 py-1.5 text-[12px] leading-snug text-white shadow-[0_8px_24px_-6px_rgb(0_0_0/0.45)]"
+    <div role="tooltip" className="pointer-events-none fixed z-[200] max-w-72 rounded-md bg-[#12241c] px-2.5 py-1.5 text-xs leading-snug text-white shadow-lg"
       style={{ left: Math.min(Math.max(tip.x, 150), window.innerWidth - 150), top: tip.y, transform: `translate(-50%, ${tip.below ? "0" : "-100%"})` }} dir="auto">
       {tip.text}
     </div>,

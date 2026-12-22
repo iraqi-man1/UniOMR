@@ -59,9 +59,9 @@ export function GradeBar({ exam, rows, busy, onGraded }: { exam: Exam; rows: Pap
         <Calculator className="size-6" />
       </span>
       <div className="min-w-0 flex-1">
-        <div className="text-[16px] font-semibold">{t("gb.title")}</div>
-        <p className="text-[12.5px] text-muted">{t("gb.hint")}</p>
-        <div className="mt-2 flex flex-wrap gap-2 text-[12.5px]">
+        <div className="text-lg font-semibold">{t("gb.title")}</div>
+        <p className="text-xs text-muted">{t("gb.hint")}</p>
+        <div className="mt-2 flex flex-wrap gap-2 text-xs">
           <Pill n={read} label={t("gb.read")} />
           <Pill n={ready} label={t("gb.ready")} tone="success" />
           {review > 0 && <Pill n={review} label={t("gb.review")} tone="warning" />}
@@ -69,7 +69,7 @@ export function GradeBar({ exam, rows, busy, onGraded }: { exam: Exam; rows: Pap
           <span className="self-center text-muted">· {graded ? t("gb.gradedAt", { t: formatDate(exam.graded_at!, lang) }) : t("gb.notYet")}</span>
         </div>
       </div>
-      <Button size="lg" variant="primary" className={cn("h-12 min-w-44 px-6 text-[15px]", !graded && read > 0 && !busy && "u-pulse")} disabled={busy || working || pending === rows.length} onClick={press}>
+      <Button size="lg" variant="primary" className={cn("h-12 min-w-44 px-6 text-base", !graded && read > 0 && !busy && "u-pulse")} disabled={busy || working || pending === rows.length} onClick={press}>
         {working ? <Spinner /> : graded ? <RotateCcw /> : <Calculator />}{graded ? t("gb.regrade") : t("gb.grade")}
       </Button>
       <Dialog open={asking} onClose={() => setAsking(false)} title={t("gb.askTitle")} className="w-[min(92vw,520px)]"
@@ -78,7 +78,7 @@ export function GradeBar({ exam, rows, busy, onGraded }: { exam: Exam; rows: Pap
           <Button onClick={() => grade(false)}>{t("gb.readyOnly")}</Button>
           <Button variant="primary" onClick={() => grade(true)}>{t("gb.all")}</Button>
         </>}>
-        <p className="text-[13.5px] leading-relaxed">{t("gb.ask", { n: review })}</p>
+        <p className="text-sm leading-relaxed">{t("gb.ask", { n: review })}</p>
       </Dialog>
     </Card>
   );

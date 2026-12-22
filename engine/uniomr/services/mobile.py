@@ -225,16 +225,16 @@ def _esc(s: str) -> str:
 PAGE = r"""<!doctype html>
 <html lang="ar" dir="rtl"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#161b24"><title>UniOMR — تصوير الأوراق</title>
+<meta name="theme-color" content="#0f3d2a"><title>UniOMR — تصوير الأوراق</title>
 <style>
 @font-face{font-family:Plex;src:url({{BASE}}/font/r) format("truetype");font-weight:400;font-display:swap}
 @font-face{font-family:Plex;src:url({{BASE}}/font/s) format("truetype");font-weight:600;font-display:swap}
 @font-face{font-family:Plex;src:url({{BASE}}/font/b) format("truetype");font-weight:700;font-display:swap}
-:root{--bg:#eef0f3;--surface:#fff;--surface-2:#f4f5f7;--border:#dfe2e7;--border-strong:#c3c8d1;--fg:#171b22;--muted:#5d6573;
- --accent:#2e7d57;--accent-hover:#276b4a;--accent-soft:#e3f1e9;--accent-fg:#fff;--danger:#b42318;--danger-soft:#fdecea;
- --warning:#9a5b0b;--warning-soft:#fdf1df;--sidebar:#161b24;--sidebar-2:#1f2530;--sidebar-fg:#c8ceda;--sidebar-muted:#7c8596;--on-dark:#7fd0a4}
-@media (prefers-color-scheme:dark){:root{--bg:#11141a;--surface:#181c23;--surface-2:#1f242d;--border:#2a303b;--border-strong:#3d4552;--fg:#e6e9ef;--muted:#98a1b0;
- --accent:#6cc596;--accent-hover:#84d3a9;--accent-soft:#173226;--accent-fg:#0b1d13;--danger:#f2877d;--danger-soft:#3a1b19;--warning:#f0b45a;--warning-soft:#36270f;--sidebar:#0c0f14;--sidebar-2:#161a21}}
+:root{--bg:#eef2ee;--surface:#fff;--surface-2:#f3f6f3;--border:#d9e1da;--border-strong:#85968b;--fg:#12241c;--muted:#50625a;
+ --accent:#17694a;--accent-hover:#125a3e;--accent-soft:#dcefe4;--accent-fg:#fff;--danger:#b3261e;--danger-soft:#fbe9e7;
+ --warning:#8a5a0c;--warning-soft:#fbf0d6;--sidebar:#0f3d2a;--sidebar-2:#1a4d37;--sidebar-fg:#d3e2d9;--sidebar-muted:#9dbbab;--on-dark:#f0c869}
+@media (prefers-color-scheme:dark){:root{--bg:#0d1411;--surface:#141d19;--surface-2:#1b2621;--border:#27342d;--border-strong:#566a5f;--fg:#e5ece8;--muted:#98a99f;
+ --accent:#5fc08f;--accent-hover:#7bd0a4;--accent-soft:#153526;--accent-fg:#06200f;--danger:#f2877d;--danger-soft:#3a1b19;--warning:#efc05f;--warning-soft:#33270c;--sidebar:#0a1f16;--sidebar-2:#123024}}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;background:var(--bg);color:var(--fg);font:400 15px/1.6 Plex,system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif}
 svg{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
@@ -243,7 +243,7 @@ header{background:var(--sidebar);color:#fff;padding:calc(14px + env(safe-area-in
 .brand{font-weight:700;font-size:19px;letter-spacing:-.2px}
 .pill{display:inline-flex;align-items:center;gap:7px;padding:4px 11px;border-radius:999px;background:var(--sidebar-2);color:var(--sidebar-fg);font-size:12.5px;font-weight:600}
 .dot{width:7px;height:7px;border-radius:50%;background:var(--sidebar-muted)}
-.on .dot{background:var(--on-dark);box-shadow:0 0 0 3px rgba(127,208,164,.18)}
+.on .dot{background:var(--on-dark);box-shadow:0 0 0 3px rgba(240,200,105,.2)}
 .exam{margin-top:14px}.exam small{display:block;color:var(--sidebar-muted);font-size:12px}.exam b{font-weight:600;font-size:16px;color:#fff}
 main{max-width:560px;margin:0 auto;padding:16px 16px calc(28px + env(safe-area-inset-bottom))}
 .card{background:var(--surface);border:1px solid var(--border);border-radius:14px}

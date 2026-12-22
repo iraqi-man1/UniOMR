@@ -21,7 +21,7 @@ export function FilledPreviewDialog({ design, open, onClose }: { design: Design;
   return (
     <Dialog open={open} onClose={onClose} title={t("fp.title")} className="w-[min(96vw,860px)]"
       footer={<><Button variant="ghost" onClick={() => setSeed((s) => s + 1)}>{t("fp.another")}</Button><Button onClick={onClose}>{t("common.close")}</Button></>}>
-      <p className="mb-3 text-[13px] text-muted">{t("fp.hint")}</p>
+      <p className="mb-3 text-sm text-muted">{t("fp.hint")}</p>
       <div className="flex max-h-[70vh] justify-center overflow-auto rounded-lg bg-canvas p-4">
         {error ? <p className="text-danger">{error}</p> : img ? <img src={`data:image/png;base64,${img}`} alt={t("fp.title")} className="w-full max-w-[720px] bg-white shadow" /> : <Spinner className="my-20" />}
       </div>
@@ -48,7 +48,7 @@ export function DesignGuideDialog({ open, onClose }: { open: boolean; onClose: (
   const { t } = useI18n();
   return (
     <Dialog open={open} onClose={onClose} title={t("guide.title")} className="w-[min(96vw,760px)]" footer={<Button variant="primary" onClick={onClose}>{t("guide.done")}</Button>}>
-      <div className="max-h-[70vh] space-y-6 overflow-y-auto pe-1 text-[13.5px] leading-relaxed">
+      <div className="max-h-[70vh] space-y-6 overflow-y-auto pe-1 text-sm leading-relaxed">
         <ol className="space-y-3">
           {STEPS.map((s, i) => (
             <li key={s.title} className="flex gap-3">
@@ -66,7 +66,7 @@ export function DesignGuideDialog({ open, onClose }: { open: boolean; onClose: (
           <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5">
             {KEYS.map(([k, d]) => (
               <div key={k} className="contents">
-                <dt><kbd dir="ltr" className="rounded border border-border-strong bg-surface-2 px-1.5 py-0.5 font-mono text-[11.5px]">{k}</kbd></dt>
+                <dt><kbd dir="ltr" className="rounded border border-border-strong bg-surface-2 px-1.5 py-0.5 font-mono text-xs">{k}</kbd></dt>
                 <dd className="text-muted">{t(d)}</dd>
               </div>
             ))}

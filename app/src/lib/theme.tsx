@@ -6,9 +6,9 @@ import { applyPerf, calmMotion, readPerfPref, type PerfPref } from "./perf";
 export type ThemeMode = "light" | "dark" | "system";
 export type Accent = "green" | "blue" | "orange" | "graphite";
 export const ACCENTS: { id: Accent; swatch: string }[] = [
-  { id: "green", swatch: "#2e7d57" },
+  { id: "green", swatch: "#17694a" },
   { id: "blue", swatch: "#2b5fb3" },
-  { id: "orange", swatch: "#c25e10" },
+  { id: "orange", swatch: "#b0520b" },
   { id: "graphite", swatch: "#4a5363" },
 ];
 

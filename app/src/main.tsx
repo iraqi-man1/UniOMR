@@ -27,14 +27,15 @@ import { ConfirmProvider } from "./components/ui/confirm";
 import { JobProvider } from "./lib/job";
 import { CelebrateProvider } from "./components/ui/celebrate";
 
-// Splash: shown at least briefly (the logo animation), then fades out once
-// the first screen has rendered and the fonts are ready.
+// Splash: covers the moment before the first screen has rendered and the fonts
+// are in, then goes. It never holds back a screen that is ready: the short
+// minimum only avoids a flash.
 const splashStart = performance.now();
 function hideSplash() {
   const el = document.getElementById("splash");
   if (!el) return;
-  const wait = Math.max(0, 1500 - (performance.now() - splashStart));
-  const go = () => { el.classList.add("gone"); setTimeout(() => el.remove(), 450); };
+  const wait = Math.max(0, 300 - (performance.now() - splashStart));
+  const go = () => { el.classList.add("gone"); setTimeout(() => el.remove(), 200); };
   setTimeout(() => (document.fonts?.ready ?? Promise.resolve()).then(go, go), wait);
 }
 requestAnimationFrame(() => requestAnimationFrame(hideSplash));

@@ -40,13 +40,13 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       <div className="pointer-events-none fixed bottom-4 end-4 z-50 flex w-[min(92vw,380px)] flex-col gap-2" role="status" aria-live="polite">
         {toasts.map((t) => (
           <div key={t.id}
-            className={cn("pointer-events-auto relative flex items-start gap-2.5 overflow-hidden rounded-lg border bg-surface px-3.5 py-3 text-[13px] shadow-lg",
+            className={cn("pointer-events-auto relative flex items-start gap-2.5 overflow-hidden rounded-lg border bg-surface px-3.5 py-3 text-sm shadow-lg",
               t.leaving ? "u-toast-out" : "u-toast-in", t.tone === "error" ? "border-danger/30" : "border-border")}>
             {t.tone === "error" ? <AlertTriangle className="mt-0.5 size-4 shrink-0 text-danger" /> : t.tone === "info" ? <Info className="mt-0.5 size-4 shrink-0 text-accent" />
               : <DrawnCheck />}
             <span className="flex-1 text-fg">{t.text}</span>
             {t.action && (
-              <button type="button" className="u-press -my-1 rounded-md px-2 py-1 text-[12.5px] font-semibold text-accent-strong hover:bg-accent-soft"
+              <button type="button" className="u-press -my-1 rounded-md px-2 py-1 text-xs font-semibold text-accent-strong hover:bg-accent-soft"
                 onClick={() => { expire.current.delete(t.id); t.action!.run(); close(t.id); }}>{t.action.label}</button>
             )}
             <button type="button" aria-label={tr("common.close")} className="-m-1 rounded p-1 text-muted hover:bg-surface-2 hover:text-fg" onClick={() => close(t.id)}><X className="size-3.5" /></button>

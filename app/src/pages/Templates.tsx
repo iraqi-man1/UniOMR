@@ -35,11 +35,11 @@ function KindChoice({ value, onNew, onExisting }: { value: "new" | "existing"; o
     <div className="mb-4 flex flex-col gap-2 sm:flex-row">
       <button type="button" className={card(value === "new")} onClick={onNew}>
         <PenToolIcon className="mt-0.5 size-5 shrink-0 text-accent" />
-        <span><span className="block text-[14px] font-semibold">{t("imp.choiceNew")}</span><span className="text-[12px] text-muted">{t("imp.choiceNewHint")}</span></span>
+        <span><span className="block text-sm font-semibold">{t("imp.choiceNew")}</span><span className="text-xs text-muted">{t("imp.choiceNewHint")}</span></span>
       </button>
       <button type="button" className={card(value === "existing")} onClick={onExisting}>
         <FileImage className="mt-0.5 size-5 shrink-0 text-accent" />
-        <span><span className="block text-[14px] font-semibold">{t("imp.button")}</span><span className="text-[12px] text-muted">{t("imp.choiceExistingHint")}</span></span>
+        <span><span className="block text-sm font-semibold">{t("imp.button")}</span><span className="text-xs text-muted">{t("imp.choiceExistingHint")}</span></span>
       </button>
     </div>
   );
@@ -129,11 +129,11 @@ export function ImportSheetDialog({ open, onClose, onBack }: { open: boolean; on
       footer={<><Button variant="ghost" onClick={onClose}>{t("common.cancel")}</Button><Button variant="primary" disabled={busy || !name.trim() || !file} onClick={go}>{busy && <Spinner />}{t("imp.create")}</Button></>}>
       <div className="space-y-4">
         {onBack && <KindChoice value="existing" onNew={onBack} onExisting={() => {}} />}
-        <p className="text-[13px] text-muted">{t("imp.intro")}</p>
+        <p className="text-sm text-muted">{t("imp.intro")}</p>
         <Field label={t("tpl.name")} htmlFor="is-name"><Input id="is-name" dir="auto" autoFocus value={name} onChange={(e) => setName(e.target.value)} /></Field>
         <Field label={t("imp.file")} htmlFor="is-file">
           <input id="is-file" type="file" accept=".pdf,.png,.jpg,.jpeg,.tif,.tiff,.bmp" onChange={(e) => setFile(e.target.files?.[0])}
-            className="block w-full rounded-xl border border-border bg-surface p-2 text-[13px] file:me-3 file:rounded-lg file:border-0 file:bg-accent-soft file:px-3 file:py-1.5 file:text-accent-strong" />
+            className="block w-full rounded-xl border border-border bg-surface p-2 text-sm file:me-3 file:rounded-lg file:border-0 file:bg-accent-soft file:px-3 file:py-1.5 file:text-accent-strong" />
         </Field>
       </div>
     </Dialog>
@@ -192,12 +192,12 @@ export function TemplatesPage() {
                     {tp.error_count > 0 && <Badge tone="danger">{t("tpl.errors", { n: tp.error_count })}</Badge>}
                   </div>
                 </div>
-                <div className="mt-3 grid grid-cols-3 gap-2 text-[12px]">
-                  <div><div className="text-muted">{t("tpl.questions")}</div><div className="tabular text-[15px] font-semibold">{tp.question_count}</div></div>
-                  <div><div className="text-muted">{t("des.options")}</div><div className="tabular text-[15px] font-semibold">{tp.max_options}</div></div>
-                  <div><div className="text-muted">{t("tpl.orientation")}</div><div className="text-[13px] font-medium">{tp.orientation === "portrait" ? t("tpl.portrait") : t("tpl.landscape")}</div></div>
+                <div className="mt-3 grid grid-cols-3 gap-2 text-xs">
+                  <div><div className="text-muted">{t("tpl.questions")}</div><div className="tabular text-base font-semibold">{tp.question_count}</div></div>
+                  <div><div className="text-muted">{t("des.options")}</div><div className="tabular text-base font-semibold">{tp.max_options}</div></div>
+                  <div><div className="text-muted">{t("tpl.orientation")}</div><div className="text-sm font-medium">{tp.orientation === "portrait" ? t("tpl.portrait") : t("tpl.landscape")}</div></div>
                 </div>
-                <div className="mt-3 flex items-center justify-between text-[11.5px] text-muted">
+                <div className="mt-3 flex items-center justify-between text-xs text-muted">
                   <span>{t("tpl.layout")} <span className="mono">{tp.layout_id}</span></span>
                   <span>{formatDate(tp.updated_at, lang)}</span>
                 </div>

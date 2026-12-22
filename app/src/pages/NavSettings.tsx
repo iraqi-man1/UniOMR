@@ -39,14 +39,14 @@ export function NavSettings() {
             <Field label={`${t("nav.width")} — ${prefs.width}px`}>
               <input type="range" min={NAV_WIDTH.min} max={NAV_WIDTH.max} step={4} value={prefs.width}
                 onChange={(e) => set({ width: Number(e.target.value) }, false)} className="w-full accent-[var(--accent)]" />
-              <p className="mt-1 text-[12px] text-muted">{t("nav.widthHint")}</p>
+              <p className="mt-1 text-xs text-muted">{t("nav.widthHint")}</p>
             </Field>
           )}
           <Switch checked={prefs.pinLast} onChange={(v) => set({ pinLast: v })} label={t("nav.pinLast")} />
           <div className="flex items-center justify-between gap-3 rounded-lg border border-border bg-surface-2/60 p-3">
             <div>
-              <div className="text-[13px] font-semibold">{t("nav.focus")}</div>
-              <div className="text-[12px] text-muted">{t("nav.focusHint")}</div>
+              <div className="text-sm font-semibold">{t("nav.focus")}</div>
+              <div className="text-xs text-muted">{t("nav.focusHint")}</div>
             </div>
             <Button size="sm" onClick={() => setFocus(true)}><Maximize2 />{t("nav.focusTry")}</Button>
           </div>
@@ -130,7 +130,7 @@ function Preview({ rtl }: { rtl: boolean }) {
             style={{ left: drag.x, top: drag.y }} />
         )}
       </div>
-      <p className="text-[12px] text-muted">{t("nav.dragHint")}</p>
+      <p className="text-xs text-muted">{t("nav.dragHint")}</p>
     </div>
   );
 }
@@ -168,11 +168,11 @@ function OrderEditor() {
   const toggle = (key: string) => set({ hidden: prefs.hidden.includes(key) ? prefs.hidden.filter((k) => k !== key) : [...prefs.hidden, key] });
   return (
     <div ref={listRef} className="flex flex-col gap-4">
-      <div className="text-[13px] font-semibold">{t("nav.order")}</div>
-      <p className="-mt-3 text-[12px] text-muted">{t("nav.orderHint")}</p>
+      <div className="text-sm font-semibold">{t("nav.order")}</div>
+      <p className="-mt-3 text-xs text-muted">{t("nav.orderHint")}</p>
       {groups.map((g) => (
         <div key={g.group}>
-          <div className="mb-1.5 text-[11.5px] font-semibold uppercase tracking-wide text-muted">{t(g.group)}</div>
+          <div className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-muted">{t(g.group)}</div>
           <ul className="flex flex-col gap-1">
             {g.items.map((it) => {
               const hidden = prefs.hidden.includes(it.key);
@@ -183,7 +183,7 @@ function OrderEditor() {
                   onDragStart={(e) => { setDragKey(it.key); e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", it.key); }}
                   onDragEnd={() => setDragKey(null)}
                   onDragOver={(e) => { if (dragKey) { e.preventDefault(); move(g.group, dragKey, it.key); } }}
-                  className={cn("flex cursor-grab items-center gap-3 rounded-lg border border-border bg-surface px-3 py-2 text-[13px] transition-[opacity,box-shadow,border-color] duration-200 active:cursor-grabbing",
+                  className={cn("flex cursor-grab items-center gap-3 rounded-lg border border-border bg-surface px-3 py-2 text-sm transition-[opacity,box-shadow,border-color] duration-200 active:cursor-grabbing",
                     dragKey === it.key && "border-accent opacity-60 shadow-lg ring-2 ring-accent/30", hidden && "opacity-50")}>
                   <GripVertical className="size-4 text-muted" />
                   <Icon className="size-4 text-accent" />

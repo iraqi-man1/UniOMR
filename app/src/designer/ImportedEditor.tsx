@@ -198,8 +198,8 @@ export function ImportedEditor({ tpl }: { tpl: Template }) {
   return (
     <div className="flex h-full min-h-0 flex-col">
       <div className="flex flex-wrap items-center gap-1 border-b border-border bg-surface px-3 py-2">
-        <span className="me-2 text-[15px] font-semibold" dir="auto">{tpl.name}</span>
-        <span className={cn("text-[12px]", save === "failed" ? "text-danger" : save === "dirty" ? "text-warning" : "text-muted")}>
+        <span className="me-2 text-base font-semibold" dir="auto">{tpl.name}</span>
+        <span className={cn("text-xs", save === "failed" ? "text-danger" : save === "dirty" ? "text-warning" : "text-muted")}>
           {t(save === "saved" ? "des.saved" : save === "saving" ? "des.saving" : save === "dirty" ? "common.unsaved" : "des.saveFailed")}
         </span>
         <div className="mx-2 h-5 w-px bg-border" />
@@ -208,7 +208,7 @@ export function ImportedEditor({ tpl }: { tpl: Template }) {
         <div className="mx-1 h-5 w-px bg-border" />
         <Button size="icon" variant="ghost" aria-label={t("des.zoomOut")} onClick={() => setZoom(Math.max(0.3, +(zoom / 1.15).toFixed(2)))}><Minus /></Button>
         <input type="range" min={30} max={400} step={5} value={Math.round(zoom * 100)} aria-label={t("sd.zoom")} onChange={(e) => setZoom(Number(e.target.value) / 100)} className="w-24 accent-[var(--accent)]" />
-        <span className="tabular w-11 text-center text-[12.5px] text-muted">{Math.round(zoom * 100)}%</span>
+        <span className="tabular w-11 text-center text-xs text-muted">{Math.round(zoom * 100)}%</span>
         <Button size="icon" variant="ghost" aria-label={t("des.zoomIn")} onClick={() => setZoom(Math.min(4, +(zoom * 1.15).toFixed(2)))}><Plus /></Button>
         <Button size="icon" variant="ghost" aria-label={t("des.zoomFit")} onClick={fit}><Maximize /></Button>
         <span className="flex-1" />
@@ -221,7 +221,7 @@ export function ImportedEditor({ tpl }: { tpl: Template }) {
       <div className="flex min-h-0 flex-1">
         <aside className="w-80 shrink-0 overflow-y-auto border-e border-border bg-surface">
           <Section title={t("imp.howTo")}>
-            <ol className="list-decimal space-y-1 ps-5 text-[12.5px] text-muted">
+            <ol className="list-decimal space-y-1 ps-5 text-xs text-muted">
               <li>{t("imp.step1")}</li>
               <li>{t("imp.step2")}</li>
               <li>{t("imp.step3")}</li>
@@ -233,21 +233,21 @@ export function ImportedEditor({ tpl }: { tpl: Template }) {
                 const c = KIND[k];
                 return (
                   <button key={k} type="button" aria-pressed={on} onClick={() => setDrawType(on ? null : k)}
-                    className="flex h-10 items-center justify-center gap-2 rounded-md border text-[13.5px] font-medium transition-colors [&_svg]:size-4"
+                    className="flex h-10 items-center justify-center gap-2 rounded-md border text-sm font-medium transition-colors [&_svg]:size-4"
                     style={on ? { background: c.stroke, borderColor: c.stroke, color: "#fff" } : { borderColor: c.stroke, color: c.text, background: c.soft }}>
                     {k === "answers" ? <Grid3x3 /> : <Hash />}{t(k === "answers" ? "imp.addAnswers" : "imp.addId")}
                   </button>
                 );
               })}
-              {drawType && <p className="rounded-md px-3 py-2 text-[12.5px]" style={{ background: KIND[drawType].soft, color: KIND[drawType].text }}>{t("imp.drawNow")}</p>}
+              {drawType && <p className="rounded-md px-3 py-2 text-xs" style={{ background: KIND[drawType].soft, color: KIND[drawType].text }}>{t("imp.drawNow")}</p>}
             </div>
           </Section>
           <Section title={t("imp.regions")}>
-            {!d.regions.length ? <p className="text-[12.5px] text-muted">{t("imp.noRegions")}</p> : (
+            {!d.regions.length ? <p className="text-xs text-muted">{t("imp.noRegions")}</p> : (
               <ul className="-mx-2 flex flex-col">
                 {d.regions.map((r) => (
                   <li key={r.id}>
-                    <button type="button" onClick={() => setSel(r.id)} className={cn("flex w-full items-center gap-2 rounded-xl px-2 py-1.5 text-start text-[13px]", sel === r.id ? "bg-accent-soft text-accent-strong" : "hover:bg-surface-2")}>
+                    <button type="button" onClick={() => setSel(r.id)} className={cn("flex w-full items-center gap-2 rounded-xl px-2 py-1.5 text-start text-sm", sel === r.id ? "bg-accent-soft text-accent-strong" : "hover:bg-surface-2")}>
                       {r.type === "answers" ? <Grid3x3 className="size-4" style={{ color: KIND.answers.stroke }} /> : <Hash className="size-4" style={{ color: KIND.id_grid.stroke }} />}
                       <span className="flex-1">{r.type === "answers" ? `${t("imp.questions")} ${r.first_question}–${r.first_question + r.count - 1}` : t(`des.kind.${r.kind}` as TKey)}</span>
                       <SnapBadge r={r} />
@@ -258,8 +258,8 @@ export function ImportedEditor({ tpl }: { tpl: Template }) {
             )}
           </Section>
           {selected && <RegionProps r={selected} onChange={(p) => setRegion(selected.id, p)} onDelete={() => removeRegion(selected.id)} />}
-          <p className="px-4 pb-1 pt-3 text-[12px] leading-relaxed text-muted">{t("imp.alignHint")}</p>
-          <p className="px-4 pb-4 text-[11.5px] text-muted">{t("sd.guidesHint")}</p>
+          <p className="px-4 pb-1 pt-3 text-xs leading-relaxed text-muted">{t("imp.alignHint")}</p>
+          <p className="px-4 pb-4 text-xs text-muted">{t("sd.guidesHint")}</p>
         </aside>
 
         <div className="relative flex min-w-0 flex-1">
@@ -283,7 +283,7 @@ export function ImportedEditor({ tpl }: { tpl: Template }) {
                   className="absolute cursor-move rounded-md transition-shadow"
                   style={{ left: r.x * scale, top: r.y * scale, width: r.w * scale, height: r.h * scale, pointerEvents: drawType ? "none" : "auto",
                     boxShadow: `0 0 0 ${sel === r.id ? 2.5 : 1.5}px ${KIND[r.type].stroke}${sel === r.id ? "" : "b3"}`, background: sel === r.id ? KIND[r.type].soft : undefined }}>
-                  <span className="pointer-events-none absolute -top-5 left-0 whitespace-nowrap rounded px-1.5 text-[10px] text-white" style={{ background: KIND[r.type].stroke }}>
+                  <span className="pointer-events-none absolute -top-5 left-0 whitespace-nowrap rounded px-1.5 text-2xs text-white" style={{ background: KIND[r.type].stroke }}>
                     {r.type === "answers" ? `${r.first_question}–${r.first_question + r.count - 1} · ${r.options}` : `ID · ${r.digits}`}
                   </span>
                   {sel === r.id && (
@@ -299,16 +299,16 @@ export function ImportedEditor({ tpl }: { tpl: Template }) {
         {/* Layout check: hidden until asked for. */}
         <div className="pointer-events-none absolute bottom-4 end-5 flex flex-col items-end gap-2">
           {showIssues && (
-            <div role="dialog" aria-label={t("des.issues")} className="pointer-events-auto w-[360px] overflow-hidden rounded-xl border border-border bg-surface shadow-[0_18px_48px_-12px_rgb(15_23_42/0.35)]">
-              <div className="border-b border-border px-4 py-2.5 text-[13px] font-semibold">{t("des.issues")}</div>
+            <div role="dialog" aria-label={t("des.issues")} className="pointer-events-auto w-[360px] overflow-hidden rounded-xl border border-border bg-surface shadow-lg">
+              <div className="border-b border-border px-4 py-2.5 text-sm font-semibold">{t("des.issues")}</div>
               <div className="max-h-72 overflow-y-auto">
                 {issues.length ? <IssuesList issues={issues} onSelect={(id) => { setSel(id); setShowIssues(false); }} />
-                  : <p className="flex items-center gap-2 px-4 py-4 text-[13px] text-success"><CheckCircle2 className="size-4" />{t("sd.statusOk")}</p>}
+                  : <p className="flex items-center gap-2 px-4 py-4 text-sm text-success"><CheckCircle2 className="size-4" />{t("sd.statusOk")}</p>}
               </div>
             </div>
           )}
           <button type="button" onClick={() => setShowIssues((v) => !v)} aria-expanded={showIssues}
-            className={cn("pointer-events-auto flex items-center gap-2 rounded-full border bg-surface/95 px-3.5 py-2 text-[12.5px] font-medium shadow-[0_6px_20px_-6px_rgb(15_23_42/0.35)] backdrop-blur transition-colors hover:bg-surface",
+            className={cn("pointer-events-auto flex items-center gap-2 rounded-full border bg-surface/95 px-3.5 py-2 text-xs font-medium shadow-lg backdrop-blur transition-colors hover:bg-surface",
               errors ? "border-danger/40 text-danger" : issues.length ? "border-warning/40 text-warning" : "border-border text-success")}>
             {errors ? <XCircle className="size-4" /> : <CheckCircle2 className="size-4" />}
             {errors ? t("sd.statusErrors", { n: errors }) : issues.length ? t("sd.statusWarnings", { n: issues.length }) : t("sd.checkOk")}
@@ -318,10 +318,10 @@ export function ImportedEditor({ tpl }: { tpl: Template }) {
       </div>
 
       <Dialog open={!!check} onClose={() => setCheck(undefined)} title={t("des.check")} footer={<Button onClick={() => setCheck(undefined)}>{t("common.close")}</Button>}>
-        {check?.running && <div className="flex items-center gap-3 py-6 text-[13.5px] text-muted"><Spinner />{t("des.checkRunning")}</div>}
-        {check?.error && <p className="text-[13.5px] text-danger">{check.error}</p>}
+        {check?.running && <div className="flex items-center gap-3 py-6 text-sm text-muted"><Spinner />{t("des.checkRunning")}</div>}
+        {check?.error && <p className="text-sm text-danger">{check.error}</p>}
         {check?.result && (
-          <div className="space-y-2 text-[13px]">
+          <div className="space-y-2 text-sm">
             <div className={cn("flex items-center gap-2 font-semibold", check.result.passed ? "text-success" : "text-danger")}>
               {check.result.passed ? <CheckCircle2 className="size-5" /> : <XCircle className="size-5" />}{check.result.passed ? t("des.checkPassed") : t("des.checkFailed")}
             </div>
@@ -329,11 +329,11 @@ export function ImportedEditor({ tpl }: { tpl: Template }) {
               {check.result.scenarios.map((s) => (
                 <li key={s.scenario} className="flex justify-between gap-3 px-3 py-2">
                   <span>{t(`des.checkScenario.${s.scenario}` as TKey)}</span>
-                  <span className="tabular text-[12px] text-muted">{s.error ?? `${s.silent_errors} ${t("des.checkWrong")} · ${s.needs_review} ${t("des.checkReview")}`}</span>
+                  <span className="tabular text-xs text-muted">{s.error ?? `${s.silent_errors} ${t("des.checkWrong")} · ${s.needs_review} ${t("des.checkReview")}`}</span>
                 </li>
               ))}
             </ul>
-            <p className="text-[12px] text-muted">{t("imp.checkNote")}</p>
+            <p className="text-xs text-muted">{t("imp.checkNote")}</p>
           </div>
         )}
       </Dialog>
@@ -344,7 +344,7 @@ export function ImportedEditor({ tpl }: { tpl: Template }) {
 function RegionProps({ r, onChange, onDelete }: { r: Region; onChange: (p: Partial<Region>) => void; onDelete: () => void }) {
   const { t } = useI18n();
   const Num = ({ label, value, min, max, step = 1, on }: { label: string; value: number; min: number; max: number; step?: number; on: (v: number) => void }) => (
-    <label className="grid grid-cols-[1fr_110px] items-center gap-2 text-[13px]"><span>{label}</span><NumberInput className="h-9" value={value} min={min} max={max} step={step} onChange={on} /></label>
+    <label className="grid grid-cols-[1fr_110px] items-center gap-2 text-sm"><span>{label}</span><NumberInput className="h-9" value={value} min={min} max={max} step={step} onChange={on} /></label>
   );
   return (
     <Section title={t("des.inspector")}>
@@ -353,31 +353,31 @@ function RegionProps({ r, onChange, onDelete }: { r: Region; onChange: (p: Parti
           <Num label={t("des.questionStart")} value={r.first_question} min={1} max={999} on={(v) => onChange({ first_question: Math.round(v) } as Partial<AnswerRegion>)} />
           <Num label={t("imp.count")} value={r.count} min={1} max={200} on={(v) => onChange({ count: Math.round(v) } as Partial<AnswerRegion>)} />
           <Num label={t("des.options")} value={r.options} min={2} max={5} on={(v) => onChange({ options: Math.round(v) } as Partial<AnswerRegion>)} />
-          <div className="space-y-1.5 text-[13px]"><span>{t("imp.orientation")}</span>
+          <div className="space-y-1.5 text-sm"><span>{t("imp.orientation")}</span>
             <Segmented className="w-full" value={r.orientation} onChange={(v) => onChange({ orientation: v } as Partial<AnswerRegion>)}
               options={[{ value: "rows", label: t("imp.rows") }, { value: "columns", label: t("imp.columns") }]} /></div>
-          <div className="space-y-1.5 text-[13px]"><span>{t("imp.optionOrder")}</span>
+          <div className="space-y-1.5 text-sm"><span>{t("imp.optionOrder")}</span>
             <Segmented className="w-full" value={r.option_order} onChange={(v) => onChange({ option_order: v } as Partial<AnswerRegion>)}
               options={[{ value: "ltr", label: t("imp.ltr") }, { value: "rtl", label: t("imp.rtl") }]} /></div>
-          <label className="grid grid-cols-[1fr_110px] items-center gap-2 text-[13px]"><span>{t("des.labelSet")}</span>
+          <label className="grid grid-cols-[1fr_110px] items-center gap-2 text-sm"><span>{t("des.labelSet")}</span>
             <Select className="h-9" value={r.label_set} onChange={(e) => onChange({ label_set: e.target.value as AnswerRegion["label_set"] } as Partial<AnswerRegion>)}>
               <option value="latin">A B C D</option><option value="arabic">أ ب ج د</option><option value="numeric">1 2 3 4</option>
             </Select></label>
         </>
       ) : (
         <>
-          <div className="space-y-1.5 text-[13px]"><span>{t("des.kind")}</span>
+          <div className="space-y-1.5 text-sm"><span>{t("des.kind")}</span>
             <Segmented className="w-full" value={r.kind} onChange={(v) => onChange({ kind: v } as Partial<IdRegion>)}
               options={[{ value: "student_id", label: t("des.kind.student_id") }, { value: "exam_code", label: t("des.kind.exam_code") }]} /></div>
           <Num label={t("des.digits")} value={r.digits} min={1} max={14} on={(v) => onChange({ digits: Math.round(v) } as Partial<IdRegion>)} />
-          <div className="space-y-1.5 text-[13px]"><span>{t("imp.valueOrder")}</span>
+          <div className="space-y-1.5 text-sm"><span>{t("imp.valueOrder")}</span>
             <Segmented className="w-full" value={r.value_order} onChange={(v) => onChange({ value_order: v } as Partial<IdRegion>)}
               options={[{ value: "0-9", label: "0 → 9" }, { value: "1-0", label: "1 → 9, 0" }]} /></div>
         </>
       )}
       <Num label={t("imp.radius")} value={r.radius} min={0} max={8} step={0.1} on={(v) => onChange({ radius: v })} />
-      <p className="-mt-1 text-[11.5px] text-muted">{t("imp.radiusHint")}</p>
-      <details className="rounded-xl border border-border px-3 py-2 text-[13px]">
+      <p className="-mt-1 text-xs text-muted">{t("imp.radiusHint")}</p>
+      <details className="rounded-xl border border-border px-3 py-2 text-sm">
         <summary className="cursor-pointer text-muted">{t("sd.advanced")}</summary>
         <div className="mt-2 grid grid-cols-2 gap-2">
           {(["x", "y", "w", "h"] as const).map((k) => (
@@ -395,6 +395,6 @@ function SnapBadge({ r }: { r: Region }) {
   const { t } = useI18n();
   if (!r.snap) return <span title={t("imp.snapPending")} className="size-2 rounded-full bg-border" />;
   return activeSnap(r)
-    ? <span title={t("imp.snapOk")} className="rounded-full bg-accent-soft px-1.5 text-[10.5px] text-accent-strong">✓</span>
-    : <span title={t("imp.snapWeak")} className="rounded-full bg-warning/15 px-1.5 text-[10.5px] text-warning">!</span>;
+    ? <span title={t("imp.snapOk")} className="rounded-full bg-accent-soft px-1.5 text-2xs text-accent-strong">✓</span>
+    : <span title={t("imp.snapWeak")} className="rounded-full bg-warning/15 px-1.5 text-2xs text-warning">!</span>;
 }

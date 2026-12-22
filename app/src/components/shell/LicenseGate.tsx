@@ -57,13 +57,13 @@ function Activation({ status, onDone }: { status: LicenseStatus; onDone: (s: Lic
         <div className="mb-5 flex items-center gap-3">
           <span className="flex size-12 items-center justify-center rounded-2xl bg-accent-soft text-accent-strong"><KeyRound className="size-6" /></span>
           <div className="flex-1">
-            <h1 className="font-display text-[20px] font-bold">{t("lic.title")}</h1>
-            <p className="text-[13px] text-muted">{t("lic.subtitle")}</p>
+            <h1 className="font-display text-xl font-semibold">{t("lic.title")}</h1>
+            <p className="text-sm text-muted">{t("lic.subtitle")}</p>
           </div>
           <Button size="sm" variant="ghost" onClick={() => setLang(lang === "ar" ? "en" : "ar")}>{lang === "ar" ? "English" : "عربي"}</Button>
         </div>
         {reason && (
-          <div className="mb-4 flex gap-2 rounded-lg bg-danger/10 px-3 py-2.5 text-[13px] text-danger">
+          <div className="mb-4 flex gap-2 rounded-lg bg-danger/10 px-3 py-2.5 text-sm text-danger">
             {reason === "clock" ? <CalendarClock className="mt-0.5 size-4 shrink-0" /> : <AlertTriangle className="mt-0.5 size-4 shrink-0" />}
             <span className="flex-1">{t(`lic.why.${reason}` as TKey, { date: ltr(status.expires) })}</span>
             {reason === "clock" && (
@@ -72,17 +72,17 @@ function Activation({ status, onDone }: { status: LicenseStatus; onDone: (s: Lic
             )}
           </div>
         )}
-        <div className="mb-1.5 text-[12.5px] font-medium text-muted">{t("lic.device")}</div>
+        <div className="mb-1.5 text-xs font-medium text-muted">{t("lic.device")}</div>
         <div className="mb-1 flex items-center gap-2">
-          <code dir="ltr" className="flex-1 select-all rounded-lg border border-border bg-surface-2 px-3 py-2.5 text-center font-mono text-[18px] font-semibold tracking-wider">{status.device_id}</code>
+          <code dir="ltr" className="flex-1 select-all rounded-lg border border-border bg-surface-2 px-3 py-2.5 text-center font-mono text-xl font-semibold tracking-wider">{status.device_id}</code>
           <Button onClick={() => { void navigator.clipboard?.writeText(status.device_id); setCopied(true); window.setTimeout(() => setCopied(false), 1500); }}>
             {copied ? <Check /> : <Copy />}{t(copied ? "lic.copied" : "lic.copy")}</Button>
         </div>
-        <p className="mb-5 text-[12px] text-muted">{t("lic.deviceHint")}</p>
-        <div className="mb-1.5 text-[12.5px] font-medium text-muted">{t("lic.code")}</div>
+        <p className="mb-5 text-xs text-muted">{t("lic.deviceHint")}</p>
+        <div className="mb-1.5 text-xs font-medium text-muted">{t("lic.code")}</div>
         <textarea dir="ltr" rows={4} value={code} onChange={(e) => { setCode(e.target.value); setTried(null); }} spellCheck={false}
           placeholder="XXXXX-XXXXX-XXXXX-…"
-          className="mb-4 w-full resize-none rounded-lg border border-border bg-surface px-3 py-2 font-mono text-[13px] outline-none focus:border-accent" />
+          className="mb-4 w-full resize-none rounded-lg border border-border bg-surface px-3 py-2 font-mono text-sm outline-none focus:border-accent" />
         <Button variant="primary" size="lg" className="w-full" disabled={busy || code.replace(/[\s-]/g, "").length < 20} onClick={activate}>
           {busy ? <Spinner /> : <ShieldCheck />}{t("lic.activate")}</Button>
       </Card>
@@ -96,7 +96,7 @@ export function LicenseCard() {
   const { status } = useLicense();
   if (!status?.enforced) return null;
   return (
-    <Card className="p-5 text-[13px]">
+    <Card className="p-5 text-sm">
       <div className="mb-3 flex items-center gap-2 font-semibold"><ShieldCheck className="size-4 text-success" />{t("lic.card")}</div>
       <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2">
         <dt className="text-muted">{t("lic.until")}</dt>
@@ -115,7 +115,7 @@ export function LicenseReminder() {
   const [hidden, setHidden] = useState(false);
   if (hidden || !status?.enforced || status.days_left == null || status.days_left > 14) return null;
   return (
-    <div role="status" className="u-rise fixed bottom-4 start-4 z-50 flex max-w-sm items-start gap-2 rounded-xl border border-warning/40 bg-surface p-3 text-[12.5px] shadow-xl">
+    <div role="status" className="u-rise fixed bottom-4 start-4 z-50 flex max-w-sm items-start gap-2 rounded-xl border border-warning/40 bg-surface p-3 text-xs shadow-xl">
       <CalendarClock className="mt-0.5 size-4 shrink-0 text-warning" />
       <span className="flex-1">{t("lic.soon", { n: status.days_left, date: ltr(status.expires) })}</span>
       <button type="button" className="text-muted hover:text-fg" onClick={() => setHidden(true)} aria-label="×">×</button>

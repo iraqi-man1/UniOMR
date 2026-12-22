@@ -50,7 +50,7 @@ export function SheetPeek({ paperId, focus, value, keyLetters, height = 210 }:
 
   const current = data && data.paper.id === paperId ? data : null;
   if (failed || (current && !current.image)) {
-    return <div className="flex items-center justify-center gap-2 rounded-lg border border-dashed border-border text-[12.5px] text-muted" style={{ height }}><ImageOff className="size-4" />{t("peek.noImage")}</div>;
+    return <div className="flex items-center justify-center gap-2 rounded-lg border border-dashed border-border text-xs text-muted" style={{ height }}><ImageOff className="size-4" />{t("peek.noImage")}</div>;
   }
   if (!current) return <div style={{ height }}><Skeleton className="size-full rounded-lg" /></div>;
 
@@ -112,7 +112,7 @@ export function SheetPeek({ paperId, focus, value, keyLetters, height = 210 }:
           <img src={`data:image/jpeg;base64,${current.image}`} alt="" className="mx-auto h-full object-contain" />
         )}
       </div>
-      <Button size="sm" variant="secondary" className="absolute bottom-2 end-2 h-7 bg-surface/90 px-2 text-[12px] shadow-sm backdrop-blur" onClick={() => setFull(true)}>
+      <Button size="sm" variant="secondary" className="absolute bottom-2 end-2 h-7 bg-surface/90 px-2 text-xs shadow-sm backdrop-blur" onClick={() => setFull(true)}>
         <Expand />{t("peek.full")}
       </Button>
       <Dialog open={full} onClose={() => setFull(false)} title={`${current.paper.full_name ?? current.paper.student_number_read ?? "#" + paperId}`} className="w-[min(96vw,980px)]">

@@ -5,7 +5,8 @@ import { Badge, Card, CardHeader, PageHeader, Spinner, Switch } from "@/componen
 import { useToast } from "@/components/ui/toast";
 import { useI18n, type TKey } from "@/lib/i18n";
 import { EngineError } from "@/lib/engine";
-import { autoCheckEnabled, bundledNotes, openProjectPage, RELEASES_PAGE, rememberCheck, setAutoCheck, updatesApi, type DownloadState, type ReleaseInfo, type UpdateCheck } from "@/lib/updates";
+import { autoCheckEnabled, openProjectPage, RELEASES_PAGE, rememberCheck, setAutoCheck, updatesApi, type DownloadState, type ReleaseInfo, type UpdateCheck } from "@/lib/updates";
+import { bundledNotes } from "@/lib/bundlednotes";
 import { cn, formatBytes, formatDate } from "@/lib/utils";
 
 export function UpdatesPage() {
@@ -81,10 +82,10 @@ export function UpdatesPage() {
                 {error ? <AlertTriangle className="size-6 text-warning" /> : latest ? <ArrowDownCircle className="size-6" /> : <CheckCircle2 className="size-6" />}
               </div>
               <div className="min-w-0 flex-1">
-                <div className="text-[16px] font-semibold">
+                <div className="text-lg font-semibold">
                   {error ? t("upd.offline") : !check ? t("upd.checking") : latest ? t("upd.available", { v: latest.version }) : t("upd.upToDate")}
                 </div>
-                <div className="text-[13px] text-muted">{error ? errorText(error.code, error.message) : t("upd.current", { v: __APP_VERSION__ })}</div>
+                <div className="text-sm text-muted">{error ? errorText(error.code, error.message) : t("upd.current", { v: __APP_VERSION__ })}</div>
               </div>
               {latest && latest.installer && (
                 updatesApi.canInstall() ? (
@@ -92,7 +93,7 @@ export function UpdatesPage() {
                     <Button onClick={install}><PackageCheck />{t("upd.installNow")}</Button>
                   ) : dl.state === "downloading" || dl.state === "verifying" ? (
                     <div className="w-56">
-                      <div className="mb-1 flex justify-between text-[12px] text-muted">
+                      <div className="mb-1 flex justify-between text-xs text-muted">
                         <span>{dl.state === "verifying" ? t("upd.verifying") : t("upd.downloading")}</span>
                         <span dir="ltr">{formatBytes(dl.received || 0)}{dl.total ? ` / ${formatBytes(dl.total)}` : ""}</span>
                       </div>
@@ -109,41 +110,41 @@ export function UpdatesPage() {
               )}
             </div>
             {error && (
-              <div className="grid gap-3 border-t border-border px-5 py-4 text-[13px]">
+              <div className="grid gap-3 border-t border-border px-5 py-4 text-sm">
                 <div className="flex flex-wrap gap-2">
                   <Button variant="primary" onClick={() => run(true)} disabled={loading}>{loading ? <Spinner /> : <RefreshCw />}{t("upd.retry")}</Button>
                   <Button variant="secondary" onClick={() => void openProjectPage(RELEASES_PAGE)}><ExternalLink />{t("upd.openInBrowser")}</Button>
                   {error.details.length > 0 && <Button variant="ghost" onClick={() => setShowDetails((v) => !v)}>{t("upd.details")}</Button>}
                 </div>
-                <p className="text-[12.5px] text-muted">{t("upd.manualHint")}</p>
-                {showDetails && <pre dir="ltr" className="overflow-auto whitespace-pre-wrap rounded-lg bg-surface-2 p-3 text-[11.5px] text-muted">{error.details.join("\n")}</pre>}
+                <p className="text-xs text-muted">{t("upd.manualHint")}</p>
+                {showDetails && <pre dir="ltr" className="overflow-auto whitespace-pre-wrap rounded-lg bg-surface-2 p-3 text-xs text-muted">{error.details.join("\n")}</pre>}
               </div>
             )}
             {dl.state === "failed" && (
-              <div className="flex flex-wrap items-center gap-3 border-t border-border px-5 py-3 text-[13px]">
+              <div className="flex flex-wrap items-center gap-3 border-t border-border px-5 py-3 text-sm">
                 <span className="flex-1 text-danger">{dl.error}</span>
                 <Button size="sm" variant="secondary" onClick={() => void openProjectPage(latest?.url || RELEASES_PAGE)}><ExternalLink />{t("upd.openInBrowser")}</Button>
               </div>
             )}
             {dl.state === "ready" && latest && dl.version === latest.version && (
-              <p className="border-t border-border px-5 py-3 text-[12.5px] text-muted">{t("upd.installHint")}</p>
+              <p className="border-t border-border px-5 py-3 text-xs text-muted">{t("upd.installHint")}</p>
             )}
           </Card>
 
           <Card>
             <CardHeader title={t("upd.history")} />
             {!check ? (
-              <div className="flex justify-center p-8">{error ? <span className="text-[13px] text-muted">{t("upd.noList")}</span> : <Spinner />}</div>
+              <div className="flex justify-center p-8">{error ? <span className="text-sm text-muted">{t("upd.noList")}</span> : <Spinner />}</div>
             ) : (
               <ol className="divide-y divide-border">
                 {check.releases.map((r) => (
                   <li key={r.version} className="p-5">
                     <div className="mb-2 flex flex-wrap items-center gap-2">
-                      <span className="text-[15px] font-semibold" dir="ltr">v{r.version}</span>
+                      <span className="text-base font-semibold" dir="ltr">v{r.version}</span>
                       {r.newer && <Badge tone="accent">{t("upd.new")}</Badge>}
                       {r.current && <Badge tone="success">{t("upd.installed")}</Badge>}
-                      <span className="text-[12px] text-muted">{r.date ? formatDate(r.date, lang) : ""}</span>
-                      <button type="button" onClick={() => void openProjectPage(r.url || RELEASES_PAGE)} className="ms-auto text-[12px] text-accent-strong hover:underline">{t("upd.details")}</button>
+                      <span className="text-xs text-muted">{r.date ? formatDate(r.date, lang) : ""}</span>
+                      <button type="button" onClick={() => void openProjectPage(r.url || RELEASES_PAGE)} className="ms-auto text-xs text-accent-strong hover:underline">{t("upd.details")}</button>
                     </div>
                     <Notes text={r.notes || bundledNotes(r.version)} empty={t("upd.noNotes")} />
                   </li>
@@ -155,9 +156,9 @@ export function UpdatesPage() {
 
         <Card className="self-start">
           <CardHeader title={t("upd.settings")} />
-          <div className="grid gap-3 p-5 text-[13px]">
+          <div className="grid gap-3 p-5 text-sm">
             <Switch label={t("upd.auto")} checked={auto} onChange={(v) => { setAuto(v); setAutoCheck(v); }} />
-            <p className="text-[12px] leading-relaxed text-muted">{t("upd.privacy")}</p>
+            <p className="text-xs leading-relaxed text-muted">{t("upd.privacy")}</p>
           </div>
         </Card>
       </div>
@@ -172,10 +173,10 @@ const ERROR_KEYS: Record<string, TKey> = {
 
 /** Minimal Markdown: headings (#), bullets (- / *), bold (**x**). */
 function Notes({ text, empty }: { text: string; empty: string }) {
-  if (!text.trim()) return <p className="text-[13px] text-muted">{empty}</p>;
+  if (!text.trim()) return <p className="text-sm text-muted">{empty}</p>;
   const bold = (s: string) => s.split(/(\*\*[^*]+\*\*)/g).map((p, i) => (p.startsWith("**") && p.endsWith("**") ? <strong key={i}>{p.slice(2, -2)}</strong> : p));
   return (
-    <div className="grid gap-1 text-[13.5px] leading-relaxed" dir="auto">
+    <div className="grid gap-1 text-sm leading-relaxed" dir="auto">
       {text.split("\n").map((line, i) => {
         const l = line.trim();
         if (!l) return null;

@@ -46,7 +46,7 @@ export function JobBar() {
         <div className="absolute inset-y-0 w-24 animate-[u-splash-bar_1.2s_ease-in-out_infinite] bg-gradient-to-r from-transparent via-white/70 to-transparent" />
       </div>}
       {!onItsPage && (job.running || gone !== job.id) && (
-        <div role="status" className={cn("u-scale-in fixed start-1/2 z-[70] flex -translate-x-1/2 items-center gap-3 rounded-full border border-border bg-surface/95 py-1.5 pe-2 ps-3 text-[12.5px] shadow-lg backdrop-blur rtl:translate-x-1/2", under)}>
+        <div role="status" className={cn("u-scale-in fixed start-1/2 z-[70] flex -translate-x-1/2 items-center gap-3 rounded-full border border-border bg-surface/95 py-1.5 pe-2 ps-3 text-xs shadow-lg backdrop-blur rtl:translate-x-1/2", under)}>
           <button type="button" onClick={() => navigate(`/scan/${job.exam_id}`)} className="flex items-center gap-2.5">
             {job.running ? (
               <span className="relative flex size-5 items-center justify-center">

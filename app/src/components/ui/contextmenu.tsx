@@ -76,11 +76,11 @@ function Menu({ x, y, items, onClose }: { x: number; y: number; items: MenuItem[
   });
   return createPortal(
     <div ref={ref} role="menu" onContextMenu={(e) => e.preventDefault()}
-      className="u-menu fixed z-[200] min-w-[210px] overflow-hidden rounded-xl border border-border bg-surface/95 p-1 text-[13px] shadow-2xl backdrop-blur-md"
+      className="u-menu fixed z-[200] min-w-[210px] overflow-hidden rounded-xl border border-border bg-surface/95 p-1 text-sm shadow-2xl backdrop-blur-md"
       style={{ left: pos.left, top: pos.top, transformOrigin: `${pos.oy} ${pos.ox}` }}>
       {items.map((it, i) => {
         if (it.separator) return <div key={i} className="mx-2 my-1 border-t border-border" />;
-        if (it.heading) return <div key={i} className="truncate px-3 pb-1 pt-1.5 text-[11.5px] font-semibold text-muted" dir="auto">{it.heading}</div>;
+        if (it.heading) return <div key={i} className="truncate px-3 pb-1 pt-1.5 text-xs font-semibold text-muted" dir="auto">{it.heading}</div>;
         const Icon = it.icon;
         return (
           <button key={i} type="button" role="menuitem" disabled={it.disabled} onMouseEnter={() => setFocus(i)}
@@ -90,7 +90,7 @@ function Menu({ x, y, items, onClose }: { x: number; y: number; items: MenuItem[
             style={{ animationDelay: `${Math.min(i, 10) * 18}ms` }}>
             {Icon ? <Icon className={cn("size-4 shrink-0", it.danger ? "text-danger" : "text-muted")} /> : <span className="size-4" />}
             <span className="flex-1 truncate" dir="auto">{it.label}</span>
-            {it.hint && <kbd dir="ltr" className="text-[10.5px] text-muted">{it.hint}</kbd>}
+            {it.hint && <kbd dir="ltr" className="text-2xs text-muted">{it.hint}</kbd>}
           </button>
         );
       })}

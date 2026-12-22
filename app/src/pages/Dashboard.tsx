@@ -51,8 +51,8 @@ function DemoCard() {
     <Card className="u-lift relative mb-6 flex flex-wrap items-center gap-4 overflow-hidden p-5">
       <span className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-accent-soft text-accent-strong"><Sparkles className="size-5" /></span>
       <div className="min-w-0 flex-1">
-        <div className="text-[15px] font-semibold">{t("demo.title")}</div>
-        <div className="text-[13px] text-muted">{t("demo.body")}</div>
+        <div className="text-base font-semibold">{t("demo.title")}</div>
+        <div className="text-sm text-muted">{t("demo.body")}</div>
       </div>
       <Button variant="primary" className="h-11" disabled={busy} onClick={() => void run()}>
         {busy ? <Loader2 className="animate-spin" /> : <Sparkles />}{busy ? t("demo.making") : t("demo.button")}
@@ -102,11 +102,11 @@ function DashboardCards({ cards }: { cards: Record<CardKey, ReactNode> }) {
       {editing && (
         <div data-arrange-keep className="u-rise sticky top-2 z-30 mb-4 flex flex-wrap items-center gap-2 rounded-xl border border-accent/40 bg-surface/95 p-2 shadow-lg backdrop-blur">
           <Move className="ms-1 size-4 text-accent" />
-          <span className="text-[13px] font-medium">{t("dash.arrange")}</span>
+          <span className="text-sm font-medium">{t("dash.arrange")}</span>
           <span className="flex-1" />
           {state.hidden.map((k) => (
             <button key={k} type="button" onClick={() => setState((s) => ({ ...s, hidden: s.hidden.filter((x) => x !== k) }))}
-              className="u-pop u-press flex items-center gap-1.5 rounded-full border border-dashed border-accent/60 px-3 py-1 text-[12px] text-accent-strong hover:bg-accent-soft">
+              className="u-pop u-press flex items-center gap-1.5 rounded-full border border-dashed border-accent/60 px-3 py-1 text-xs text-accent-strong hover:bg-accent-soft">
               <Plus className="size-3.5" />{t(CARD_TITLE[k])}
             </button>
           ))}
@@ -134,7 +134,7 @@ function DashboardCards({ cards }: { cards: Record<CardKey, ReactNode> }) {
           </div>
         ))}
       </div>
-      {!editing && <p className="mt-4 text-center text-[12px] text-muted">{t("dash.arrangeHint")}</p>}
+      {!editing && <p className="mt-4 text-center text-xs text-muted">{t("dash.arrangeHint")}</p>}
     </div>
   );
 }
@@ -160,8 +160,8 @@ function ExamsCard({ onNew, hasTemplates }: { onNew: () => void; hasTemplates: b
             return (
               <li key={e.id} className="flex flex-wrap items-center gap-x-6 gap-y-3 px-5 py-3.5">
                 <a href={`#/exams/${e.id}`} className="group min-w-[180px] flex-1">
-                  <span className="block truncate text-[14px] font-semibold group-hover:text-accent-strong"><bdi>{e.name}</bdi></span>
-                  <span className="mt-0.5 block truncate text-[12px] text-muted">
+                  <span className="block truncate text-sm font-semibold group-hover:text-accent-strong"><bdi>{e.name}</bdi></span>
+                  <span className="mt-0.5 block truncate text-xs text-muted">
                     {t("ex.nQuestions", { n: e.question_count })}{e.papers ? ` · ${t("grid.papersN", { n: e.papers })}` : ""}{e.average_percentage != null && <> · {t("ex.avg")} <bdi dir="ltr" className="tabular">{e.average_percentage}%</bdi></>}
                   </span>
                 </a>
@@ -190,7 +190,7 @@ export function DashboardPage() {
       {creating && <Suspense fallback={null}><NewExamDialog onClose={() => setCreating(false)} /></Suspense>}
       {data.exams === 0 && <DemoCard />}
       {!data.profile_complete && (
-        <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-warning/25 bg-warning-soft px-4 py-3 text-[13.5px] text-fg">
+        <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-warning/25 bg-warning-soft px-4 py-3 text-sm text-fg">
           <span className="flex items-center gap-2"><Building2 className="size-4 text-warning" />{t("dash.profileMissing")}</span>
           <Button size="sm" onClick={() => navigate("/profile")}>{t("dash.completeProfile")}</Button>
         </div>
@@ -216,7 +216,7 @@ export function DashboardPage() {
               <ul className="u-stagger divide-y divide-border">
                 {data.recent_templates.map((tp) => (
                   <li key={tp.id}>
-                    <a href={`#/designer/${tp.id}`} className="flex items-center justify-between gap-3 px-5 py-3 text-[13.5px] hover:bg-surface-2">
+                    <a href={`#/designer/${tp.id}`} className="flex items-center justify-between gap-3 px-5 py-3 text-sm hover:bg-surface-2">
                       <span className="truncate font-medium">{tp.name}</span>
                       <span className="shrink-0 text-xs text-muted">{formatDate(tp.updated_at, lang)}</span>
                     </a>
@@ -242,12 +242,12 @@ export function DashboardPage() {
         scans: (
           <Card className="h-full">
             <CardHeader title={t("dash.card.scans")} actions={<Button size="sm" variant="ghost" onClick={() => navigate("/scan")}>{t("nav.scan")}<ArrowUpRight className="rtl:-scale-x-100" /></Button>} />
-            {data.recent_scans.length === 0 ? <p className="px-5 py-6 text-[13px] text-muted">{t("dash.noScans")}</p> : (
+            {data.recent_scans.length === 0 ? <p className="px-5 py-6 text-sm text-muted">{t("dash.noScans")}</p> : (
               <ul className="u-stagger divide-y divide-border">
                 {data.recent_scans.map((p) => (
                   <li key={p.id}>
                     <a href={p.status === "needs_review" || p.status === "processed" ? `#/scan/${p.exam_id}/review/${p.id}` : `#/scan/${p.exam_id}`}
-                      className="flex items-center gap-3 px-5 py-2.5 text-[13px] hover:bg-surface-2">
+                      className="flex items-center gap-3 px-5 py-2.5 text-sm hover:bg-surface-2">
                       <span className={cn("size-2 shrink-0 rounded-full", p.status === "processed" ? "bg-success" : p.status === "needs_review" ? "bg-warning" : p.status === "failed" ? "bg-danger" : "bg-muted")} />
                       <span className="min-w-0 flex-1 truncate"><bdi>{p.full_name ?? p.student_number ?? p.original_name ?? `#${p.id}`}</bdi></span>
                       <span className="max-w-[45%] truncate text-xs text-muted" dir="auto">{p.exam_name}</span>
@@ -262,12 +262,12 @@ export function DashboardPage() {
           <Card className="h-full">
             <CardHeader title={t("dash.card.review")} />
             {data.review_queue.length === 0 ? (
-              <div className="flex items-center gap-3 px-5 py-6 text-[13px] text-success"><CheckCircle2 className="size-5" />{t("dash.reviewNone")}</div>
+              <div className="flex items-center gap-3 px-5 py-6 text-sm text-success"><CheckCircle2 className="size-5" />{t("dash.reviewNone")}</div>
             ) : (
               <ul className="u-stagger divide-y divide-border">
                 {data.review_queue.map((e) => (
                   <li key={e.id}>
-                    <a href={`#/scan/${e.id}`} className="flex items-center gap-3 px-5 py-2.5 text-[13px] hover:bg-surface-2">
+                    <a href={`#/scan/${e.id}`} className="flex items-center gap-3 px-5 py-2.5 text-sm hover:bg-surface-2">
                       <span className="min-w-0 flex-1 truncate font-medium"><bdi>{e.name}</bdi></span>
                       {e.review > 0 && <Badge tone="warning">{t("dash.toReview", { n: e.review })}</Badge>}
                       {e.failed > 0 && <Badge tone="danger">{t("dash.failedN", { n: e.failed })}</Badge>}

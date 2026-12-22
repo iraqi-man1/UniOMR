@@ -228,6 +228,7 @@ cd app; npm install; npm run tauri build
 
 - [User guide (Arabic)](docs/GUIDE.ar.md)
 - [Architecture: the layout contract, the recognition pipeline, the data model](docs/ARCHITECTURE.md)
+- [Visual system: colours, type, components](docs/DESIGN.md)
 - [Research: OMRChecker, FormScanner, AMC and the reuse decision; licences](docs/RESEARCH.md)
 - [Roadmap and technical risks](docs/ROADMAP.md)
 - [Validation: the recognition test matrix](docs/VALIDATION.md)
