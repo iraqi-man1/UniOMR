@@ -41,23 +41,23 @@ export function RecognitionSettings() {
       {!p ? <div className="p-5"><Spinner /></div> : (
         <div className="grid gap-6 p-5 lg:grid-cols-2">
           <div className="space-y-2 rounded-lg border border-border bg-surface-2/50 p-4 lg:col-span-2">
-            <div className="text-[13.5px] font-semibold">{t("set.unclear")}</div>
-            <p className="text-[12.5px] text-muted">{t("set.unclearHint")}</p>
+            <div className="text-sm font-semibold">{t("set.unclear")}</div>
+            <p className="text-xs text-muted">{t("set.unclearHint")}</p>
             <Segmented value={p.unclear_policy ?? "ask"} onChange={(v) => void save({ ...p, unclear_policy: v })} options={[
               { value: "ask", label: t("set.unclear.ask") }, { value: "wrong", label: t("set.unclear.wrong") },
             ]} />
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
             {KEYS.map(({ k, step, min, max }) => (
-              <label key={k} className="flex flex-col gap-1 text-[13px]">
+              <label key={k} className="flex flex-col gap-1 text-sm">
                 <span>{t(`set.p.${k}` as TKey)}</span>
                 <NumberInput className="h-9" value={p[k]} step={step} min={min} max={max} onChange={(v) => setP({ ...p, [k]: v })} />
               </label>
             ))}
           </div>
-          <div className="space-y-3 text-[13px]">
+          <div className="space-y-3 text-sm">
             <div className="font-medium">{t("set.calibrate")}</div>
-            <p className="text-[12.5px] text-muted">{t("set.calibrateHint")}</p>
+            <p className="text-xs text-muted">{t("set.calibrateHint")}</p>
             <div className="flex gap-2">
               <Select value={examId ?? ""} onChange={(e) => setExamId(Number(e.target.value))}>{exams.data?.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</Select>
               <Button disabled={!examId} onClick={async () => { try { setCal(await api.omr.calibrate(examId!)); } catch (e) { setCal(undefined); toast("error", (e as Error).message); } }}><Gauge />{t("set.calRun")}</Button>
@@ -75,7 +75,7 @@ export function RecognitionSettings() {
                     </div>;
                   })}
                 </div>
-                <div className="flex gap-4 text-[11.5px] text-muted"><span>■ {t("set.calEmpty")} ({cal.empty.count})</span><span className="text-accent">■ {t("set.calMarked")} ({cal.marked.count})</span></div>
+                <div className="flex gap-4 text-xs text-muted"><span>■ {t("set.calEmpty")} ({cal.empty.count})</span><span className="text-accent">■ {t("set.calMarked")} ({cal.marked.count})</span></div>
                 {cal.suggestion ? (
                   <div className="flex items-center justify-between gap-2">
                     <span>{t("set.calSuggest", { e: cal.suggestion.empty_threshold, f: cal.suggestion.filled_threshold })}</span>

@@ -14,14 +14,14 @@ export function PrintVersionPicker({ letters, value, onChange }: { letters: stri
   ];
   return (
     <fieldset className="space-y-2">
-      <legend className="mb-2 text-[13px] font-medium">{t("pv.title")}</legend>
+      <legend className="mb-2 text-sm font-medium">{t("pv.title")}</legend>
       <div className="grid gap-2 sm:grid-cols-2">
         {options.map((o) => (
-          <label key={o.value || "none"} className={cn("flex cursor-pointer items-start gap-2.5 rounded-md border p-3 text-[13px]",
+          <label key={o.value || "none"} className={cn("flex cursor-pointer items-start gap-2.5 rounded-md border p-3 text-sm",
             value === o.value ? "border-accent bg-accent-soft/60" : "border-border hover:bg-surface-2")}>
             <input type="radio" name="print-version" checked={value === o.value} onChange={() => onChange(o.value)} className="sr-only" />
             <RadioDot checked={value === o.value} />
-            <span><span className="block font-medium">{o.label}</span><span className="block text-[12px] text-muted">{o.hint}</span></span>
+            <span><span className="block font-medium">{o.label}</span><span className="block text-xs text-muted">{o.hint}</span></span>
           </label>
         ))}
       </div>

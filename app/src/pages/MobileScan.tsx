@@ -40,7 +40,7 @@ export function MobileScanDialog({ examId, onClose, onRead }: { examId: number; 
     <Dialog open onClose={onClose} className="w-[min(96vw,900px)]"
       title={<span className="flex items-center gap-2"><Smartphone className="size-4 text-accent" />{t("mob.title")}</span>}
       footer={<>
-        <span className="me-auto text-[12px] text-muted">{t("mob.private")}</span>
+        <span className="me-auto text-xs text-muted">{t("mob.private")}</span>
         <Button variant="ghost" onClick={onClose}>{t("common.close")}</Button>
         <Button variant="primary" disabled={!ids.length} onClick={() => onRead(ids)}><Play />{t("mob.read", { n: ids.length })}</Button>
       </>}>
@@ -51,29 +51,29 @@ export function MobileScanDialog({ examId, onClose, onRead }: { examId: number; 
               <div className="size-60 [&_svg]:size-full" dangerouslySetInnerHTML={{ __html: st.qr_svg ?? "" }} />
               <span aria-hidden className="mob-scanline pointer-events-none absolute inset-x-3 top-3 h-10 bg-gradient-to-b from-accent/0 via-accent/25 to-accent/0" />
             </div>
-            <div className={cn("flex items-center gap-2 rounded-full px-3 py-1 text-[12.5px] font-medium",
+            <div className={cn("flex items-center gap-2 rounded-full px-3 py-1 text-xs font-medium",
               st.phone_online ? "bg-success-soft text-success" : "bg-surface-2 text-muted")}>
               <span className={cn("size-2 rounded-full", st.phone_online ? "animate-pulse bg-success" : "bg-muted/50")} />
               {st.phone_online ? t("mob.connected") : t("mob.waiting")}
             </div>
-            <button type="button" className="flex max-w-full items-center gap-1.5 truncate rounded-md px-2 py-1 font-mono text-[11.5px] text-muted hover:bg-surface-2" dir="ltr"
+            <button type="button" className="flex max-w-full items-center gap-1.5 truncate rounded-md px-2 py-1 font-mono text-xs text-muted hover:bg-surface-2" dir="ltr"
               onClick={() => { void navigator.clipboard.writeText(st.url ?? ""); toast("success", t("cm.copied")); }}>
               <Copy className="size-3 shrink-0" />{st.url}
             </button>
           </div>
           <div className="flex min-w-0 flex-col gap-3">
-            <ol className="space-y-2 text-[13px]">
+            <ol className="space-y-2 text-sm">
               {(["mob.s1", "mob.s2", "mob.s3"] as const).map((k, i) => (
                 <li key={k} className="flex items-start gap-2.5">
-                  <span className="tabular mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full bg-accent text-[11px] font-bold text-accent-fg">{i + 1}</span>
+                  <span className="tabular mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full bg-accent text-2xs font-bold text-accent-fg">{i + 1}</span>
                   <span>{t(k)}</span>
                 </li>
               ))}
             </ol>
-            <p className="flex items-center gap-1.5 text-[12px] text-muted"><Wifi className="size-3.5" />{t("mob.sameWifi")}</p>
+            <p className="flex items-center gap-1.5 text-xs text-muted"><Wifi className="size-3.5" />{t("mob.sameWifi")}</p>
             <div className="flex items-baseline gap-2 border-t border-border pt-3">
               <span key={fresh} className="tabular u-pop text-3xl font-bold text-accent-strong">{st.count ?? 0}</span>
-              <span className="text-[13px] text-muted">{t("mob.arrived")}</span>
+              <span className="text-sm text-muted">{t("mob.arrived")}</span>
             </div>
             <div className="grid max-h-[300px] grid-cols-4 gap-2 overflow-y-auto pe-1 sm:grid-cols-5">
               {items.map((r, i) => (

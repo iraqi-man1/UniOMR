@@ -57,16 +57,16 @@ export function StudentPicker({ initial, read, onPick, onNext, examId }: { initi
             else if (e.key === "Enter" && onNext && (q === initial || e.shiftKey)) { e.preventDefault(); onNext(); }
             else if (e.key === "Enter" && list[sel]) { e.preventDefault(); void pick(list[sel].student_number); }
           }} />
-        {read && <span className="shrink-0 text-[12px] text-muted">{t("rv.read")}: <span className="tabular" dir="ltr">{read}</span></span>}
+        {read && <span className="shrink-0 text-xs text-muted">{t("rv.read")}: <span className="tabular" dir="ltr">{read}</span></span>}
       </div>
       {list.length > 0 && (
         <ul className="u-fade max-h-56 overflow-auto rounded-lg border border-border bg-surface p-1 shadow-sm">
           {list.map((s, i) => (
             <li key={s.id}>
               <button type="button" disabled={busy} onMouseMove={() => setSel(i)} onClick={() => pick(s.student_number)}
-                className={cn("flex w-full items-center gap-3 rounded-md px-2.5 py-1.5 text-start text-[13px]", i === sel ? "bg-accent-soft text-accent-strong" : "")}>
+                className={cn("flex w-full items-center gap-3 rounded-md px-2.5 py-1.5 text-start text-sm", i === sel ? "bg-accent-soft text-accent-strong" : "")}>
                 <span className="flex-1 truncate" dir="auto">{s.full_name}</span>
-                <span className="tabular text-[12px] text-muted" dir="ltr">{s.student_number}</span>
+                <span className="tabular text-xs text-muted" dir="ltr">{s.student_number}</span>
                 {i === sel && <Check className="size-3.5" />}
               </button>
             </li>
@@ -74,7 +74,7 @@ export function StudentPicker({ initial, read, onPick, onNext, examId }: { initi
         </ul>
       )}
       {isNumber && !exact && (
-        <div className="u-fade flex flex-wrap items-center gap-2 rounded-lg border border-dashed border-border-strong p-2 text-[12.5px]">
+        <div className="u-fade flex flex-wrap items-center gap-2 rounded-lg border border-dashed border-border-strong p-2 text-xs">
           <span className="text-muted">{t("pick.notRegistered", { n: q.trim() })}</span>
           <Input className="h-8 w-48" dir="auto" placeholder={t("pick.newName")} value={newName} onChange={(e) => setNewName(e.target.value)}
             onKeyDown={(e) => e.key === "Enter" && void addNew()} />

@@ -1,4 +1,5 @@
 import { ArrowDownToLine, Check, CheckCheck, Eye, FileCheck2, FileUp, KeyRound, RotateCcw } from "lucide-react";
+import { clsx } from "clsx";
 import { groupLabel, groupTitle } from "@/lib/groups";
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { Button } from "@/components/ui/button";
@@ -8,6 +9,7 @@ import { Badge, Card, Segmented, Spinner, Switch } from "@/components/ui/misc";
 import { useToast } from "@/components/ui/toast";
 import { api, fileToBase64, isTauri, pickOpenPaths } from "@/lib/engine";
 import { useI18n, type TKey } from "@/lib/i18n";
+import { engineText } from "@/lib/enginetext";
 import { navigate } from "@/lib/router";
 import type { AnswerGridData, CellKind, GridCell, GridRow, KeyRead, OmrParams } from "@/lib/types";
 import { cn, storageGet, storageSet } from "@/lib/utils";
@@ -31,7 +33,7 @@ export const KIND_STYLE: Record<CellKind | "noid", string> = {
   noid: "bg-violet-500/20 text-fg ring-1 ring-inset ring-violet-500/50",
 };
 
-type Sel = { row: number; col: number } | { row: number; col: "id" } | null;
+type Sel = { row: number; col: number | "id" } | null;
 
 export function AnswerGrid({ examId, refreshKey, onChanged }: { examId: number; refreshKey: number; onChanged: () => void }) {
   const { t } = useI18n();
@@ -56,7 +58,10 @@ export function AnswerGrid({ examId, refreshKey, onChanged }: { examId: number; 
       toast("error", (e as Error).message);
     }
   };
-  const [sel, setSel] = useState<Sel>(null);
+  // The selected cell belongs to a sheet, not to a line: with "problems only"
+  // on, a solved sheet leaves the list and every line below it moves up, so a
+  // remembered line number would silently point at another student.
+  const [picked, setPicked] = useState<{ id: number; col: number | "id" } | null>(null);
   const [idDraft, setIdDraft] = useState("");
   const [busy, setBusy] = useState(false);
   const gridRef = useRef<HTMLDivElement>(null);
@@ -75,7 +80,7 @@ export function AnswerGrid({ examId, refreshKey, onChanged }: { examId: number; 
     const a = trs[0].getBoundingClientRect(), b = trs[trs.length - 1].getBoundingClientRect();
     const h = (b.bottom - a.top) / trs.length;
     if (h > 10 && Math.abs(h - rowH) > Math.max(3, rowH * 0.06)) { fixes.current++; setRowH(h); }
-  });
+  }, [view, rowH, data, onlyProblems]);
   const handlersRef = useRef<RowHandlers>(null!);
   const handlers = useMemo<RowHandlers>(() => ({
     selId: (ri) => handlersRef.current.selId(ri), selCell: (ri, ci) => handlersRef.current.selCell(ri, ci),
@@ -85,7 +90,14 @@ export function AnswerGrid({ examId, refreshKey, onChanged }: { examId: number; 
     const g = gridRef.current;
     if (!g) return;
     let raf = 0;
-    const on = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => { fixes.current = 0; setView({ top: g.scrollTop, h: g.clientHeight, left: Math.abs(g.scrollLeft), w: g.clientWidth }); }); };
+    const on = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => {
+      fixes.current = 0;
+      // In steps of 4 rows / 4 columns (the margins drawn around the view are
+      // wider): between two steps scrolling is the browser's alone.
+      const top = Math.floor(g.scrollTop / (ROW_H * 4)) * ROW_H * 4, left = Math.floor(Math.abs(g.scrollLeft) / (COL_W * 4)) * COL_W * 4;
+      const h = g.clientHeight, w = g.clientWidth;
+      setView((v) => (v.top === top && v.left === left && v.h === h && v.w === w ? v : { top, h, left, w }));
+    }); };
     on();
     g.addEventListener("scroll", on, { passive: true });
     const ro = new ResizeObserver(on);
@@ -105,7 +117,11 @@ export function AnswerGrid({ examId, refreshKey, onChanged }: { examId: number; 
   }, [load, refreshKey]);
 
   const hasProblem = (r: GridRow) => r.status === "needs_review" || r.status === "failed" || !!r.id_problem || r.cells.some((c) => c.k === "multiple" || c.k === "unclear");
-  const rows = useMemo(() => (data ? (onlyProblems ? data.rows.filter(hasProblem) : data.rows) : []), [data, onlyProblems]);
+  // The sheet being edited stays in the list until you move on from it.
+  const rows = useMemo(() => (data ? (onlyProblems ? data.rows.filter((r) => r.id === picked?.id || hasProblem(r)) : data.rows) : []), [data, onlyProblems, picked?.id]);
+  const selIndex = picked ? rows.findIndex((r) => r.id === picked.id) : -1;
+  const sel: Sel = picked && selIndex >= 0 ? { row: selIndex, col: picked.col } : null;
+  const setSel = (s: Sel) => setPicked(s && rows[s.row] ? { id: rows[s.row].id, col: s.col } : null);
   const counts = useMemo(() => {
     const c = { multiple: 0, unclear: 0, blank: 0, edited: 0, noid: 0 };
     for (const r of data?.rows ?? []) {
@@ -182,7 +198,7 @@ export function AnswerGrid({ examId, refreshKey, onChanged }: { examId: number; 
         }
         if (col !== "id" && g) {
           const rtl = getComputedStyle(g).direction === "rtl";
-          const x = Math.max(0, col * COL_W - (g.clientWidth - 380) / 2);
+          const x = Math.max(0, col * COL_W - (g.clientWidth - NAME_W - SCORE_W) / 2);
           g.scrollLeft = rtl ? -x : x;
         }
         if (col !== "id") gridRef.current?.focus();
@@ -198,7 +214,7 @@ export function AnswerGrid({ examId, refreshKey, onChanged }: { examId: number; 
     if (y < g.scrollTop) g.scrollTop = y;
     else if (y + rowH > g.scrollTop + g.clientHeight - head) g.scrollTop = y + rowH - g.clientHeight + head;
     if (col === "id") return;
-    const rtl = getComputedStyle(g).direction === "rtl", x = col * COL_W, vis = g.clientWidth - 380, left = Math.abs(g.scrollLeft);
+    const rtl = getComputedStyle(g).direction === "rtl", x = col * COL_W, vis = g.clientWidth - NAME_W - SCORE_W, left = Math.abs(g.scrollLeft);
     if (x < left) g.scrollLeft = rtl ? -x : x;
     else if (x + COL_W > left + vis) g.scrollLeft = (rtl ? -1 : 1) * (x + COL_W - vis);
   };
@@ -232,10 +248,14 @@ export function AnswerGrid({ examId, refreshKey, onChanged }: { examId: number; 
       e.preventDefault();
       const cur = selCell?.v ?? "";
       const next = e.shiftKey ? [...new Set([...cur, letter])].sort().join("") : letter;
-      void saveCell(selRow, sel.col, next).then(() => !e.shiftKey && move(0, 1));
+      // Move on at once: the next letter typed belongs to the next question,
+      // even when this one is still being saved.
+      void saveCell(selRow, sel.col, next);
+      if (!e.shiftKey) move(0, 1);
     } else if (e.key === "Backspace" || e.key === "Delete" || e.key === " " || e.key === "0" || e.key === "-") {
       e.preventDefault();
-      void saveCell(selRow, sel.col, "").then(() => move(0, 1));
+      void saveCell(selRow, sel.col, "");
+      move(0, 1);
     }
   };
 
@@ -256,13 +276,14 @@ export function AnswerGrid({ examId, refreshKey, onChanged }: { examId: number; 
 
   // Virtual rows: draw what is on screen (+ a margin).
   const ncols = data.questions.length + (multiV ? 3 : 2);
-  const first = Math.max(0, Math.floor(view.top / rowH) - 8);
-  const last = Math.min(rows.length, Math.ceil((view.top + view.h) / rowH) + 8);
+  const first = Math.max(0, Math.floor(view.top / rowH) - 6);
+  const last = Math.min(rows.length, Math.ceil((view.top + view.h) / rowH) + 12);
   // Columns too: only the questions on screen are drawn (110 x 700 cells
   // would otherwise be rebuilt on every scroll).
   const nq = data.questions.length;
+  const versionW = !data.key_by || data.key_by === "version" ? 72 : 160;
   const c0 = Math.max(0, Math.floor(view.left / COL_W) - 6);
-  const c1 = Math.min(nq, Math.ceil((view.left + view.w) / COL_W) + 6);
+  const c1 = Math.min(nq, Math.ceil((view.left + view.w) / COL_W) + 8);
   handlersRef.current = {
     selId: (ri) => { setSel({ row: ri, col: "id" }); setIdDraft(rows[ri].student_number ?? rows[ri].student_number_read ?? ""); },
     selCell: (ri, ci) => { setSel({ row: ri, col: ci }); gridRef.current?.focus(); },
@@ -274,25 +295,27 @@ export function AnswerGrid({ examId, refreshKey, onChanged }: { examId: number; 
   return (
     <Card className="overflow-hidden">
       {/* Legend + actions */}
-      <div className="flex flex-wrap items-center gap-2 border-b border-border p-3 text-[12.5px]">
+      <div className="flex flex-wrap items-center gap-2 border-b border-border p-3 text-xs">
         {([["multiple", "grid.legend.multiple", counts.multiple], ["unclear", "grid.legend.unclear", counts.unclear], ["noid", "grid.legend.noid", counts.noid],
           ["blank", "grid.legend.blank", counts.blank], ["edited", "grid.legend.edited", counts.edited]] as const).map(([k, label, n]) => (
           <span key={k} className="flex items-center gap-1.5 rounded-full border border-border px-2.5 py-1">
-            <span className={cn("inline-block size-3.5 rounded-md", KIND_STYLE[k])} />{t(label as TKey)} <b className="tabular">{n}</b>
+            <span className={cn("inline-block size-3.5 rounded-md", KIND_STYLE[k], k === "blank" && "ring-1 ring-inset ring-border-strong")} />{t(label as TKey)} <b className="tabular">{n}</b>
           </span>
         ))}
         <span className="flex-1" />
+        <Button onClick={() => nextProblem(1)} title="Enter"><ArrowDownToLine />{t("grid.nextProblem")} <kbd className="rounded border border-border px-1 text-2xs text-muted">Enter</kbd></Button>
+        <Button variant="primary" disabled={busy} onClick={() => approveAll()}><CheckCheck />{t("grid.approveReady")}</Button>
+      </div>
+      <div className="flex flex-wrap items-center gap-x-6 gap-y-1 border-b border-border px-3 py-1.5">
         <Switch label={t("grid.onlyProblems")} checked={onlyProblems} onChange={setOnlyProblems} />
         <Switch label={t("grid.showCorrect")} checked={showCorrect} onChange={setShowCorrect} />
         <Switch label={t("grid.stopAll")} checked={stopAll} onChange={setStopAll} />
         {omr && <Switch label={t("grid.unclearSwitch")} checked={omr.unclear_policy === "wrong"} onChange={(v) => void setUnclear(v)} />}
-        <Button onClick={() => nextProblem(1)} title="Enter"><ArrowDownToLine />{t("grid.nextProblem")} <kbd className="rounded border border-border px-1 text-[10.5px] text-muted">Enter</kbd></Button>
-        <Button variant="primary" disabled={busy} onClick={() => approveAll()}><CheckCheck />{t("grid.approveReady")}</Button>
       </div>
 
       {/* Editing bar: the student's own sheet zoomed to the selected cell, and
           big buttons to decide the answer (or who the sheet belongs to). */}
-      <div className={cn("flex min-h-14 flex-col gap-3 border-b border-border bg-accent-soft/40 px-4 py-3 text-[13px] lg:flex-row lg:items-start", !sel && "py-2")}>
+      <div className={cn("flex min-h-14 flex-col gap-3 border-b border-border bg-accent-soft/40 px-4 py-3 text-sm lg:flex-row lg:items-start", !sel && "py-2")}>
         {sel && selRow && selRow.status !== "failed" && selRow.status !== "pending" && (
           <div key={selRow.id} className="u-scale-in w-full shrink-0 lg:order-last lg:w-[min(46%,600px)]">
             <SheetPeek paperId={selRow.id} focus={sel.col === "id" ? { kind: "id" } : { kind: "q", q: data.questions[sel.col].q }}
@@ -305,7 +328,7 @@ export function AnswerGrid({ examId, refreshKey, onChanged }: { examId: number; 
           <>
             <div className="w-full">
               <div className="font-medium" dir="auto">{selRow.full_name ?? t("rs.unknownStudent")}</div>
-              {selRow.id_problem && <div className="text-[12px] text-violet-700 dark:text-violet-300">{t(`flag.${selRow.id_problem}` as TKey)}</div>}
+              {selRow.id_problem && <div className="text-xs text-violet-700 dark:text-violet-300">{t(`flag.${selRow.id_problem}` as TKey)}</div>}
             </div>
             <StudentPicker initial={idDraft} read={selRow.student_number_read} onPick={(n) => saveId(selRow, n)} onNext={() => nextProblem(1)} examId={examId} />
           </>
@@ -323,7 +346,7 @@ export function AnswerGrid({ examId, refreshKey, onChanged }: { examId: number; 
                     const next = e.shiftKey ? (cur.includes(L) ? cur.replace(L, "") : [...cur + L].sort().join("")) : L;
                     void saveCell(selRow, sel.col as number, next);
                   }}
-                    className={cn("size-9 rounded-full border-2 text-[14px] font-bold transition-colors", on ? "border-accent bg-accent text-accent-fg" : "border-border-strong bg-surface hover:border-accent",
+                    className={cn("size-9 rounded-full border-2 text-sm font-bold transition-colors", on ? "border-accent bg-accent text-accent-fg" : "border-border-strong bg-surface hover:border-accent",
                       selQ?.key.includes(L) && !on && "border-dashed border-accent")}>
                     {L}
                   </button>
@@ -331,30 +354,37 @@ export function AnswerGrid({ examId, refreshKey, onChanged }: { examId: number; 
               })}
             </div>
             <Button size="sm" onClick={() => saveCell(selRow, sel.col as number, "")}>{t("rv.blankAnswer")}</Button>
-            {(selCell?.k === "unclear" || selCell?.u) && selCell.c && <span className="text-[12px] text-muted">{t("grid.probably")} <b>{selCell.c}</b></span>}
-            {selCell?.u ? <span className="w-full text-[12px] text-warning">{t("grid.autoWrong")}</span> : null}
-            {selCell?.k === "multiple" && <span className="w-full text-[12px] text-rose-600">{t("grid.multipleWrong")}</span>}
-            <span className="w-full text-[12px] text-muted">{t("grid.keysHint")}</span>
+            {(selCell?.k === "unclear" || selCell?.u) && selCell.c && <span className="text-xs text-muted">{t("grid.probably")} <b>{selCell.c}</b></span>}
+            {selCell?.u ? <span className="w-full text-xs text-warning">{t("grid.autoWrong")}</span> : null}
+            {selCell?.k === "multiple" && <span className="w-full text-xs text-rose-600">{t("grid.multipleWrong")}</span>}
+            <span className="w-full text-xs text-muted">{t("grid.keysHint")}</span>
           </>
         )}
         </div>
       </div>
 
-      <div ref={gridRef} tabIndex={0} onKeyDown={onKey} style={{ scrollPaddingInlineStart: 380 }} className="max-h-[calc(100vh-380px)] overflow-auto outline-none">
-        <table className="border-separate border-spacing-0 text-[12.5px]">
+      <div ref={gridRef} tabIndex={0} onKeyDown={onKey} style={{ scrollPaddingInlineStart: NAME_W + SCORE_W }} className="max-h-[calc(100vh-380px)] overflow-auto outline-none">
+        <table className="table-fixed border-separate border-spacing-0 text-xs" style={{ width: NAME_W + SCORE_W + (multiV ? versionW : 0) + nq * COL_W }}>
+          {/* Fixed column widths: the browser never has to measure thousands of cells. */}
+          <colgroup>
+            <col style={{ width: NAME_W }} /><col style={{ width: SCORE_W }} />{multiV && <col style={{ width: versionW }} />}
+            {c0 > 0 && <col style={{ width: c0 * COL_W }} />}
+            {data.questions.slice(c0, c1).map((q) => <col key={q.q} style={{ width: COL_W }} />)}
+            {c1 < nq && <col style={{ width: (nq - c1) * COL_W }} />}
+          </colgroup>
           <thead className="sticky top-0 z-20 bg-surface">
             <tr>
-              <th className="sticky start-0 z-30 min-w-[260px] border-b border-border bg-surface px-3 py-2 text-start font-medium text-muted">{t("sc.student")}</th>
+              <th className="sticky start-0 z-30 border-b border-border bg-surface px-3 py-2 text-start font-medium text-muted">{t("sc.student")}</th>
               <th className="border-b border-border bg-surface px-2 py-2 font-medium text-muted">{t("sc.score")}</th>
               {multiV && <th className="border-b border-border bg-surface px-1 py-2 font-medium text-muted">{groupTitle(data.key_by, t)}</th>}
-              {c0 > 0 && <th aria-hidden className="border-b border-border p-0" style={{ width: c0 * COL_W, minWidth: c0 * COL_W }} />}
+              {c0 > 0 && <th aria-hidden className="border-b border-border p-0" />}
               {data.questions.slice(c0, c1).map((q) => (
-                <th key={q.q} className="border-b border-border px-0.5 py-1 text-center font-medium" style={{ width: COL_W, minWidth: COL_W, maxWidth: COL_W }}>
+                <th key={q.q} className="border-b border-border px-0.5 py-1 text-center font-medium">
                   <div className="tabular text-muted">{q.q}</div>
-                  <div className="text-[11px] font-bold text-accent-strong">{q.key || "·"}</div>
+                  <div className="text-2xs font-bold text-accent-strong">{q.key || "·"}</div>
                 </th>
               ))}
-              {c1 < nq && <th aria-hidden className="border-b border-border p-0" style={{ width: (nq - c1) * COL_W, minWidth: (nq - c1) * COL_W }} />}
+              {c1 < nq && <th aria-hidden className="border-b border-border p-0" />}
             </tr>
           </thead>
           <tbody>
@@ -377,6 +407,8 @@ export function AnswerGrid({ examId, refreshKey, onChanged }: { examId: number; 
 
 const ROW_H = 46;
 const COL_W = 40;
+const NAME_W = 270;
+const SCORE_W = 72;
 type RowHandlers = { selId: (ri: number) => void; selCell: (ri: number, ci: number) => void; approve: (id: number) => void; view: (id: number) => void; version: (r: GridRow, v: string) => void };
 
 /** One student's row; re-drawn only when that row (or its selection) changes. */
@@ -394,8 +426,8 @@ const GridRowView = memo(function GridRowView({ r, ri, selCol, multiV, showCorre
           <button type="button" data-cell={`${ri}:id`} onClick={() => h.selId(ri)}
             className={cn("min-w-0 flex-1 rounded-lg px-2 py-0.5 text-start", r.id_problem ? KIND_STYLE.noid : "hover:bg-surface-2")}
             title={r.id_problem ? t(`flag.${r.id_problem}` as TKey) : undefined}>
-            <div className="truncate font-medium leading-5" dir="auto">{r.full_name ?? (r.id_problem ? t(`flag.${r.id_problem}` as TKey) : "—")}</div>
-            <div className="tabular text-[11px] leading-4 text-muted"><span dir="ltr">{r.student_number ?? r.student_number_read ?? "—"}</span></div>
+            <div className="truncate font-medium leading-5"><bdi>{r.full_name ?? (r.id_problem ? t(`flag.${r.id_problem}` as TKey) : "—")}</bdi></div>
+            <div className="tabular text-2xs leading-4 text-muted"><span dir="ltr">{r.student_number ?? r.student_number_read ?? "—"}</span></div>
           </button>
           {r.status === "needs_review" && (
             <button type="button" title={t("grid.approveRow")} aria-label={t("grid.approveRow")} onClick={() => h.approve(r.id)}
@@ -417,16 +449,16 @@ const GridRowView = memo(function GridRowView({ r, ri, selCol, multiV, showCorre
         </td>
       )}
       {r.status === "failed" ? (
-        <td colSpan={questions.length} className="border-b border-border px-3 text-[12px] text-danger">{r.error_message}</td>
+        <td colSpan={questions.length} className="border-b border-border px-3 text-xs text-danger">{engineText(r.error_message ?? "")}</td>
       ) : <>{c0 > 0 && <td aria-hidden className="border-b border-border p-0" />}{r.cells.slice(c0, c1).map((c, k) => {
         const ci = c0 + k;
         const q = questions[ci];
         const qkey = multiV ? (keys?.[r.exam_version ?? ""]?.[String(q.q)] ?? "") : q.key;
-        const right = showCorrect && qkey && c.v && c.k !== "unclear" ? (c.v.length === 1 && qkey.includes(c.v) ? "text-success font-bold" : "text-danger font-bold") : "";
+        const right = showCorrect && qkey && c.v && c.k !== "unclear" ? (c.v.length === 1 && qkey.includes(c.v) ? "!text-success font-bold" : "!text-danger font-bold") : "font-semibold";
         return (
-          <td key={ci} className="border-b border-border p-0.5" style={{ width: COL_W, minWidth: COL_W, maxWidth: COL_W }}>
+          <td key={ci} className="border-b border-border p-0.5">
             <button type="button" dir="ltr" data-cell={`${ri}:${ci}`} onClick={() => h.selCell(ri, ci)} title={c.u ? t("grid.autoWrong") : undefined}
-              className={cn("relative flex h-8 w-full min-w-[30px] items-center justify-center rounded-lg font-semibold", KIND_STYLE[c.k], right,
+              className={clsx("relative flex h-8 w-full items-center justify-center rounded-lg", KIND_STYLE[c.k], right, // clsx: no class merging, 30 times a row
                 selCol === ci && "outline outline-2 outline-offset-0 outline-accent")}>
               {cellText(c)}
               {c.u ? <span className="absolute end-0.5 top-0.5 size-1.5 rounded-full bg-amber-500" /> : null}
@@ -506,8 +538,8 @@ export function KeySheetCard({ examId, keyed, total, onSaved, versions = ["A"], 
       <div className="flex items-start gap-3">
         <span className="flex size-10 shrink-0 items-center justify-center rounded-2xl bg-accent-soft text-accent-strong"><KeyRound className="size-5" /></span>
         <div className="min-w-0 flex-1">
-          <div className="text-[15px] font-semibold">{t("grid.step1")}</div>
-          <p className="text-[12.5px] text-muted">{t("grid.step1Hint")}</p>
+          <div className="text-base font-semibold">{t("grid.step1")}</div>
+          <p className="text-xs text-muted">{t("grid.step1Hint")}</p>
         </div>
         {done && <Badge tone="success">{t("grid.keyReady", { n: keyed })}</Badge>}
       </div>
@@ -523,16 +555,16 @@ export function KeySheetCard({ examId, keyed, total, onSaved, versions = ["A"], 
           const ok = n === total && total > 0;
           return (
             <button key={v} type="button" onClick={() => setTarget(v)} aria-pressed={target === v}
-              className={cn("u-press flex items-center gap-1.5 rounded-full border px-3 py-1 text-[12.5px] font-medium transition-colors",
+              className={cn("u-press flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition-colors",
                 target === v ? "border-accent bg-accent-soft text-accent-strong" : "border-border hover:bg-surface-2")}>
               <span className={cn("size-2 rounded-full", ok ? "bg-success" : n ? "bg-warning" : "bg-border-strong")} />
               {label(v)}
-              <span className="tabular text-[11px] text-muted">{ok ? "✓" : `${n}/${total}`}</span>
+              <span className="tabular text-2xs text-muted">{ok ? "✓" : `${n}/${total}`}</span>
             </button>
           );
         })}
         {versions.length < 4 && (
-          <button type="button" onClick={addGroup} className="u-press rounded-full border border-dashed border-border-strong px-3 py-1 text-[12.5px] text-muted hover:border-accent hover:text-accent-strong">
+          <button type="button" onClick={addGroup} className="u-press rounded-full border border-dashed border-border-strong px-3 py-1 text-xs text-muted hover:border-accent hover:text-accent-strong">
             + {!keyBy || keyBy === "version" ? t("grid.addForm") : t("grid.addGroup")}
           </button>
         )}
@@ -547,12 +579,12 @@ export function KeySheetCard({ examId, keyed, total, onSaved, versions = ["A"], 
           <Button variant="primary" disabled={unresolved > 0} onClick={save}><FileCheck2 />{t("grid.saveKey")}{unresolved ? ` (${unresolved} ?)` : ""}</Button></>}>
         {read && (
           <div className="space-y-3">
-            <p className="text-[13px] text-muted">{t("grid.confirmKeyHint")}</p>
+            <p className="text-sm text-muted">{t("grid.confirmKeyHint")}</p>
             {versions.length > 1 && (
-              <div className="flex flex-wrap items-center gap-2 rounded-xl bg-accent-soft/50 px-3 py-2 text-[13px]">
+              <div className="flex flex-wrap items-center gap-2 rounded-xl bg-accent-soft/50 px-3 py-2 text-sm">
                 <span>{t("grid.keyForVersion")}</span>
                 <Segmented value={keyVersion} onChange={setKeyVersion} options={versions.map((v) => ({ value: v, label: !keyBy || keyBy === "version" ? v : groupLabel(keyBy, v, t) }))} />
-                {read.version ? <span className="text-[12px] text-muted">{t("grid.versionRead", { v: read.version })}</span> : <span className="text-[12px] text-warning">{t("grid.versionNotRead")}</span>}
+                {read.version ? <span className="text-xs text-muted">{t("grid.versionRead", { v: read.version })}</span> : <span className="text-xs text-warning">{t("grid.versionNotRead")}</span>}
               </div>
             )}
             <div className="grid grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-1.5">
@@ -560,10 +592,10 @@ export function KeySheetCard({ examId, keyed, total, onSaved, versions = ["A"], 
                 const v = answers[a.question];
                 return (
                   <div key={a.question} dir="ltr" className={cn("flex items-center gap-1 rounded-xl border px-2 py-1", v == null ? "border-amber-500/60 bg-amber-400/20" : v.length > 1 ? "border-rose-500/50 bg-rose-500/15" : "border-border")}>
-                    <span className="tabular w-6 text-[12px] font-semibold text-muted">{a.question}</span>
+                    <span className="tabular w-6 text-xs font-semibold text-muted">{a.question}</span>
                     {"ABCDE".slice(0, a.options).split("").map((L) => (
                       <button key={L} type="button" onClick={() => setAnswers((s) => ({ ...s, [a.question]: (s[a.question] ?? "").includes(L) ? (s[a.question] ?? "").replace(L, "") : [...((s[a.question] ?? "") + L)].sort().join("") }))}
-                        className={cn("size-6 rounded-full border text-[11px] font-bold", v?.includes(L) ? "border-accent bg-accent text-accent-fg" : "border-border-strong text-muted")}>{L}</button>
+                        className={cn("size-6 rounded-full border text-2xs font-bold", v?.includes(L) ? "border-accent bg-accent text-accent-fg" : "border-border-strong text-muted")}>{L}</button>
                     ))}
                   </div>
                 );

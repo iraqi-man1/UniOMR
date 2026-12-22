@@ -164,7 +164,7 @@ export function Canvas({ design, layout, png, issues, zoom, selection, rendering
   return (
     <div dir="ltr" data-pan-area="1" className="relative mx-auto my-8 shrink-0 cursor-grab bg-white shadow-[0_1px_3px_rgba(0,0,0,.12),0_8px_30px_rgba(0,0,0,.10)]" style={{ width: W * scale, height: H * scale }} onPointerDown={() => onSelect(undefined)}>
       {png && <img src={`data:image/png;base64,${png}`} alt="" draggable={false} className="pointer-events-none absolute inset-0 size-full select-none" />}
-      {rendering && <div className="absolute end-2 top-2 rounded bg-black/60 px-2 py-0.5 text-[11px] text-white">…</div>}
+      {rendering && <div className="absolute end-2 top-2 rounded bg-black/60 px-2 py-0.5 text-2xs text-white">…</div>}
       {/* Margin guide */}
       <div className="pointer-events-none absolute border border-dashed border-sky-400/35" style={{ left: design.page.margin * scale, top: design.page.margin * scale, right: design.page.margin * scale, bottom: design.page.margin * scale }} />
       {design.blocks.map((b) => {
@@ -193,7 +193,7 @@ export function Canvas({ design, layout, png, issues, zoom, selection, rendering
             style={{ left: x * scale, top: y * scale, width: w * scale, height: h * scale }}
           >
             {primary && selection.length === 1 && (
-              <div className="pointer-events-none absolute -top-5 left-0 whitespace-nowrap rounded bg-accent-strong px-1.5 py-px font-mono text-[10px] text-white">
+              <div className="pointer-events-none absolute -top-5 left-0 whitespace-nowrap rounded bg-accent-strong px-1.5 py-px font-mono text-2xs text-white">
                 {x.toFixed(1)}, {y.toFixed(1)} · {w.toFixed(1)}×{h.toFixed(1)} mm
               </div>
             )}
@@ -217,7 +217,7 @@ export function Canvas({ design, layout, png, issues, zoom, selection, rendering
           {liveDrag.g.xs.map((gx, i) => <div key={`x${i}`} className="absolute inset-y-0 w-px bg-rose-500" style={{ left: gx * scale }} />)}
           {liveDrag.g.ys.map((gy, i) => <div key={`y${i}`} className="absolute inset-x-0 h-px bg-rose-500" style={{ top: gy * scale }} />)}
           {(liveDrag.g.sameW || liveDrag.g.sameH) && (
-            <div className="absolute rounded-full bg-rose-500 px-2 py-0.5 text-[11px] font-medium text-white shadow"
+            <div className="absolute rounded-full bg-rose-500 px-2 py-0.5 text-2xs font-medium text-white shadow"
               style={{ left: (liveDrag.r.x + liveDrag.r.w) * scale + 6, top: (liveDrag.r.y + liveDrag.r.h) * scale + 6 }}>
               {[liveDrag.g.sameW && (sameSizeLabel?.w ?? "= W"), liveDrag.g.sameH && (sameSizeLabel?.h ?? "= H")].filter(Boolean).join(" · ")}
             </div>

@@ -22,7 +22,7 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
           <Button variant="ghost" onClick={() => done(false)}>{ask?.cancel ?? t("common.cancel")}</Button>
           <Button variant={ask?.danger ? "danger" : "primary"} className={ask?.danger ? "border-danger bg-danger text-white hover:bg-danger/90" : ""} autoFocus onClick={() => done(true)}>{ask?.ok ?? t("cf.ok")}</Button>
         </>}>
-        <div className="flex gap-3 text-[13.5px] leading-relaxed">
+        <div className="flex gap-3 text-sm leading-relaxed">
           {ask?.danger && <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-danger-soft text-danger"><AlertTriangle className="size-4.5" /></span>}
           <div className="pt-1.5">{ask?.message}</div>
         </div>

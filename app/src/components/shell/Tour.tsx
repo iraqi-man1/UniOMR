@@ -80,11 +80,11 @@ export function Tour() {
       ) : <div className="absolute inset-0 bg-[rgba(8,16,13,.62)] backdrop-blur-[2px]" />}
       <div key={step} className="u-scale-in absolute rounded-xl border border-border bg-surface p-5 text-fg shadow-2xl" style={{ width: W, ...cardStyle }}>
         {!rect && <div className="mb-3 flex size-11 items-center justify-center rounded-full bg-accent-soft text-accent"><Sparkles className="size-5" /></div>}
-        <div className="mb-1 text-[16px] font-bold">{t(`tour.${s.id}.t` as TKey)}</div>
-        <p className="text-[13px] leading-relaxed text-muted">{t(`tour.${s.id}.b` as TKey)}</p>
+        <div className="mb-1 text-lg font-bold">{t(`tour.${s.id}.t` as TKey)}</div>
+        <p className="text-sm leading-relaxed text-muted">{t(`tour.${s.id}.b` as TKey)}</p>
         <div className="mt-4 flex items-center gap-2">
           <div className="flex gap-1">{STEPS.map((x, i) => <span key={x.id} className={`h-1.5 rounded-full transition-all ${i === step ? "w-5 bg-accent" : "w-1.5 bg-border-strong"}`} />)}</div>
-          <span className="tabular ms-1 whitespace-nowrap text-[11px] text-muted" dir="ltr">{t("tour.step", { i: step + 1, n: STEPS.length })}</span>
+          <span className="tabular ms-1 whitespace-nowrap text-2xs text-muted" dir="ltr">{t("tour.step", { i: step + 1, n: STEPS.length })}</span>
           <div className="ms-auto flex gap-1.5">
             {!last && <Button size="sm" variant="ghost" onClick={finish}>{t("tour.skip")}</Button>}
             {step > 0 && <Button size="sm" onClick={() => setStep(step - 1)}>{t("tour.back")}</Button>}

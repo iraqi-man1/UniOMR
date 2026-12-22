@@ -1,5 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 
+const STEP = 200;
+
 /** Table body that draws only the rows in view (plus a margin), so lists of
  *  hundreds or thousands of students stay instant. Row heights are learned
  *  from the screen (average of the drawn rows), so wrapping or Windows display
@@ -19,15 +21,19 @@ export function VirtualRows<T>({ items, scrollRef, colSpan, estimate = 44, child
     const g = scrollRef.current;
     if (!g) return;
     let raf = 0;
-    const on = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => { fixes.current = 0; setView({ top: g.scrollTop, h: g.clientHeight || 800 }); }); };
+    const on = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => { fixes.current = 0; 
+      // In steps of a few rows, fewer than the margin: most scroll frames need no new rows.
+      const top = Math.floor(g.scrollTop / STEP) * STEP, h = g.clientHeight || 800;
+      setView((v) => (v.top === top && v.h === h ? v : { top, h }));
+    }); };
     on();
     g.addEventListener("scroll", on, { passive: true });
     const ro = new ResizeObserver(on);
     ro.observe(g);
     return () => { g.removeEventListener("scroll", on); ro.disconnect(); cancelAnimationFrame(raf); };
   }, [scrollRef]);
-  const first = Math.max(0, Math.floor(view.top / rowH) - 10);
-  const last = Math.min(items.length, Math.ceil((view.top + view.h) / rowH) + 10);
+  const first = Math.max(0, Math.floor(view.top / rowH) - 6);
+  const last = Math.min(items.length, Math.ceil((view.top + view.h + STEP) / rowH) + 6);
   useLayoutEffect(() => {
     const a = topRef.current, b = endRef.current;
     if (!a || !b || last <= first) return;

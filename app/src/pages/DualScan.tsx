@@ -11,6 +11,7 @@ import { useJob } from "@/lib/job";
 import { navigate } from "@/lib/router";
 import { useAsync } from "@/lib/useAsync";
 import { KeySheetCard } from "./AnswerGrid";
+import { NoExams } from "./Scan";
 
 const SCAN_EXT = ["pdf", "png", "jpg", "jpeg", "tif", "tiff", "bmp"];
 type Queued = { examId: number; files: DroppedFile[] };
@@ -35,18 +36,21 @@ export function DualScanPage({ a, b }: { a?: number; b?: number }) {
     if (first) navigate(`/scan/dual/${first}${second ? `/${second}` : ""}`);
   }, [list.length, a, b]);
 
+  // One batch at a time. `starting` covers the moment between handing a batch
+  // to the engine and its first "running" answer: a second batch started then
+  // would be refused and lost.
   const running = !!job.job?.running;
+  const [starting, setStarting] = useState(false);
   useEffect(() => {
-    if (running || !queue.length) return;
+    if (running || starting || !queue.length) return;
     const [next, ...rest] = queue;
+    setStarting(true);
     setQueue(rest);
-    job.startImport(next.examId, next.files).catch((e) => toast("error", (e as Error).message));
-  }, [running, queue]);
+    job.startImport(next.examId, next.files).catch((e) => toast("error", (e as Error).message)).finally(() => setStarting(false));
+  }, [running, starting, queue]);
 
-  const importFor = async (examId: number, files: DroppedFile[]) => {
-    if (!files.length) return;
-    if (running || queue.length) { setQueue((q) => [...q, { examId, files }]); return; }
-    try { await job.startImport(examId, files); } catch (e) { toast("error", (e as Error).message); }
+  const importFor = (examId: number, files: DroppedFile[]) => {
+    if (files.length) setQueue((q) => [...q, { examId, files }]);
   };
   const pick = (slot: 0 | 1, id: number) => {
     const next = [...ids];
@@ -58,16 +62,13 @@ export function DualScanPage({ a, b }: { a?: number; b?: number }) {
     <>
       <PageHeader title={t("dual.title")} subtitle={t("dual.subtitle")}
         actions={<Button variant="ghost" onClick={() => navigate(a ? `/scan/${a}` : "/scan")}><ArrowLeft className="rtl:rotate-180" />{t("dual.single")}</Button>} />
-      {exams.data && exams.data.length < 2 && (
-        <Card className="mb-4 p-5 text-[13px] text-muted">{t("dual.needTwo")}</Card>
-      )}
-      <div className="grid gap-5 xl:grid-cols-2">
+      {exams.data && !exams.data.length ? <NoExams /> : <div className="grid gap-5 xl:grid-cols-2">
         {([0, 1] as const).map((slot) => (
           <Column key={slot} slot={slot} examId={ids[slot]} other={ids[1 - slot]} exams={list}
-            onPick={(id) => pick(slot, id)} onFiles={(f) => ids[slot] && void importFor(ids[slot]!, f)}
+            onPick={(id) => pick(slot, id)} onFiles={(f) => ids[slot] && importFor(ids[slot]!, f)}
             waiting={queue.filter((q) => q.examId === ids[slot]).length} />
         ))}
-      </div>
+      </div>}
     </>
   );
 }
@@ -117,13 +118,15 @@ function Column({ slot, examId, other, exams, onPick, onFiles, waiting }: {
   return (
     <section className="flex min-w-0 flex-col gap-4">
       <div className="flex items-center gap-3">
-        <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-accent text-[15px] font-bold text-accent-fg">{slot + 1}</span>
+        <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-accent text-base font-bold text-accent-fg">{slot + 1}</span>
         <Select aria-label={t("dual.exam", { n: slot + 1 })} className="min-w-0 flex-1" value={examId ?? ""} onChange={(e) => onPick(Number(e.target.value))}>
           {!examId && <option value="">—</option>}
           {exams.filter((e) => e.id !== other).map((e) => <option key={e.id} value={e.id}>{e.name}{e.exam_date ? ` · ${e.exam_date}` : ""}</option>)}
         </Select>
       </div>
-      {!examId || !x ? <Card className="p-8 text-center"><Spinner /></Card> : (
+      {!examId ? (
+        <Card className="border-dashed p-8 text-center text-sm text-muted">{!exams.length ? <Spinner /> : t(exams.length < 2 ? "dual.needTwo" : "dual.pickHere")}</Card>
+      ) : exam.error ? <Card className="p-8 text-center text-sm text-danger">{exam.error.message}</Card> : !x ? <Card className="p-8 text-center"><Spinner /></Card> : (
         <>
           <KeySheetCard examId={x.id} versions={x.version_letters} keyBy={x.key_by} keyedBy={x.keyed_by_version} keyed={x.keyed_questions} total={x.question_count}
             onSaved={() => { void exam.reload(); void papers.reload(); }} />
@@ -137,12 +140,12 @@ function Column({ slot, examId, other, exams, onPick, onFiles, waiting }: {
             <div className="flex items-start gap-3">
               <span className="flex size-10 shrink-0 items-center justify-center rounded-2xl bg-accent-soft text-accent-strong"><ScanLine className="size-5" /></span>
               <div className="min-w-0 flex-1">
-                <div className="truncate text-[15px] font-semibold" dir="auto">{t("dual.sheetsOf", { name: x.name })}</div>
-                <p className="text-[12.5px] text-muted">{t("dual.dropHint")}</p>
+                <div className="truncate text-base font-semibold" dir="auto">{t("dual.sheetsOf", { name: x.name })}</div>
+                <p className="text-xs text-muted">{t("dual.dropHint")}</p>
               </div>
             </div>
-            {!keyed && <p className="rounded-md bg-warning/15 px-3 py-2 text-[12.5px] text-warning">{t("dual.noKey")}</p>}
-            <div className="flex flex-wrap gap-2 text-[12.5px]">
+            {!keyed && <p className="rounded-md bg-warning/15 px-3 py-2 text-xs text-warning">{t("dual.noKey")}</p>}
+            <div className="flex flex-wrap gap-2 text-xs">
               <Badge tone="accent">{t("grid.papersN", { n: rows.length })}</Badge>
               {ready > 0 && <Badge tone="success"><CheckCircle2 className="size-3" />{t("dual.ready", { n: ready })}</Badge>}
               {review > 0 && <Badge tone="warning">{t("dual.review", { n: review })}</Badge>}

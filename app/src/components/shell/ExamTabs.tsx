@@ -36,6 +36,18 @@ export function ExamTabs({ route }: { route: string[] }) {
     return () => { alive = false; };
   }, [id, onExamPage, tabs]);
 
+  // Tabs outlive the exams they show: drop deleted ones, follow renames.
+  useEffect(() => {
+    if (!onExamPage) return;
+    let alive = true;
+    api.exams.list().then((xs) => {
+      if (!alive) return;
+      const names = new Map(xs.map((e) => [e.id, e.name]));
+      setTabs((cur) => (cur.every((x) => names.get(x.id) === x.name) ? cur : cur.filter((x) => names.has(x.id)).map((x) => ({ id: x.id, name: names.get(x.id)! }))));
+    }).catch(() => {});
+    return () => { alive = false; };
+  }, [onExamPage]);
+
   const ref = useRef<HTMLDivElement>(null);
   const [drag, setDrag] = useState<number | null>(null);
   useFlip(ref, drag == null ? null : String(drag), tabs.map((x) => x.id).join());
@@ -52,15 +64,13 @@ export function ExamTabs({ route }: { route: string[] }) {
     setClosing(x.id);
     window.setTimeout(() => {
       setClosing(null);
-      setTabs((cur) => {
-        const i = cur.findIndex((y) => y.id === x.id);
-        const next = cur.filter((y) => y.id !== x.id);
-        if (x.id === id) {
-          const n = next[Math.min(i, next.length - 1)];
-          navigate(n ? `/${page}/${n.id}` : `/${page}`);
-        }
-        return next;
-      });
+      const i = tabs.findIndex((y) => y.id === x.id);
+      const next = tabs.filter((y) => y.id !== x.id);
+      setTabs((cur) => cur.filter((y) => y.id !== x.id));
+      if (x.id === id) {
+        const n = next[Math.min(i, next.length - 1)];
+        navigate(n ? `/${page}/${n.id}` : `/${page}`);
+      }
     }, 220);
   };
   return (
@@ -75,7 +85,7 @@ export function ExamTabs({ route }: { route: string[] }) {
             setTabs((cur) => { const a = cur.findIndex((y) => y.id === drag), b = cur.findIndex((y) => y.id === x.id); const n = [...cur]; n.splice(b, 0, n.splice(a, 1)[0]); return n; });
           }}
           onClick={() => navigate(`/${page}/${x.id}`)} onAuxClick={(e) => { if (e.button === 1) close(x); }}
-          className={cn("group flex max-w-[230px] shrink-0 cursor-pointer items-center gap-2 overflow-hidden rounded-t-lg px-3 py-2 text-[12.5px] transition-[max-width,opacity,background-color] duration-200",
+          className={cn("group flex max-w-[230px] shrink-0 cursor-pointer items-center gap-2 overflow-hidden rounded-t-lg px-3 py-2 text-xs transition-[max-width,opacity,background-color] duration-200",
             x.id === id ? "bg-surface font-semibold text-fg" : "text-muted hover:bg-surface-2 hover:text-fg",
             closing === x.id && "max-w-0 px-0 opacity-0", drag === x.id && "opacity-60")}>
           <span className="truncate" dir="auto">{x.name}</span>

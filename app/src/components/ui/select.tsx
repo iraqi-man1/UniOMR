@@ -151,9 +151,9 @@ export function Select({ value, onChange, children, className, id, disabled, tit
         aria-haspopup="listbox" aria-expanded={open} aria-controls={open ? listId : undefined}
         onClick={() => (open ? setOpen(false) : show())} onKeyDown={onKey}
         className={cn(
-          "inline-flex w-full items-center justify-between gap-2 rounded-md border border-border-strong/80 bg-surface text-start text-fg transition-colors",
+          "inline-flex w-full items-center justify-between gap-2 rounded-md border border-border-strong bg-surface text-start text-fg transition-colors",
           "hover:border-border-strong focus-visible:border-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40 disabled:cursor-not-allowed disabled:opacity-50",
-          compact ? "h-7 px-2 text-[12px]" : "h-9 px-3 text-sm",
+          compact ? "h-7 px-2 text-xs" : "h-9 px-3 text-sm",
           open && "border-accent ring-2 ring-ring/30",
           className,
         )}
@@ -166,7 +166,7 @@ export function Select({ value, onChange, children, className, id, disabled, tit
           ref={list} id={listId} role="listbox" tabIndex={-1} aria-activedescendant={`${listId}-${active}`}
           onKeyDown={onKey}
           dir={document.documentElement.dir || undefined}
-          className="fixed z-[100] overflow-y-auto rounded-lg border border-border bg-surface p-1 shadow-[0_12px_32px_-8px_rgb(15_23_42/0.28),0_2px_6px_rgb(15_23_42/0.08)]"
+          className="fixed z-[100] overflow-y-auto rounded-lg border border-border bg-surface p-1 shadow-lg"
           style={{
             ...(pos.rtl ? { right: pos.right } : { left: pos.left }), width: Math.max(pos.width, compact ? 120 : 160), maxHeight: pos.maxH,
             ...(pos.up ? { bottom: window.innerHeight - pos.top } : { top: pos.top }),
@@ -179,7 +179,7 @@ export function Select({ value, onChange, children, className, id, disabled, tit
                 key={o.value} id={`${listId}-${i}`} data-i={i} role="option" aria-selected={isSel} aria-disabled={o.disabled || undefined}
                 onPointerEnter={() => !o.disabled && setActive(i)} onClick={() => choose(o)}
                 className={cn(
-                  "flex cursor-pointer items-center gap-2 rounded-md px-2.5 py-1.5 text-[13px]",
+                  "flex cursor-pointer items-center gap-2 rounded-md px-2.5 py-1.5 text-sm",
                   i === active && "bg-surface-2",
                   isSel && "font-semibold text-accent-strong",
                   o.disabled && "cursor-not-allowed opacity-40",

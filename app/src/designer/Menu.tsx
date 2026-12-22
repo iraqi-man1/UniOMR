@@ -27,7 +27,7 @@ export function Menu({ label, icon, items, disabled }: { label: ReactNode; icon?
         aria-haspopup="menu"
         aria-expanded={open}
         onClick={() => setOpen((o) => !o)}
-        className="inline-flex h-8 items-center gap-1.5 rounded-md px-2.5 text-[13px] font-medium text-fg hover:bg-surface-2 disabled:opacity-45 [&_svg]:size-4"
+        className="inline-flex h-8 items-center gap-1.5 rounded-md px-2.5 text-sm font-medium text-fg hover:bg-surface-2 disabled:opacity-45 [&_svg]:size-4"
       >
         {icon}
         {label}
@@ -44,7 +44,7 @@ export function Menu({ label, icon, items, disabled }: { label: ReactNode; icon?
                 setOpen(false);
                 it.onSelect();
               }}
-              className={cn("flex w-full items-center gap-2.5 rounded-md px-2.5 py-1.5 text-start text-[13px] hover:bg-surface-2 [&_svg]:size-4 [&_svg]:text-muted")}
+              className={cn("flex w-full items-center gap-2.5 rounded-md px-2.5 py-1.5 text-start text-sm hover:bg-surface-2 [&_svg]:size-4 [&_svg]:text-muted")}
             >
               {it.icon}
               {it.label}

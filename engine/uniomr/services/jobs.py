@@ -99,7 +99,6 @@ class JobsMixin:
         from .scanning import recognize
 
         try:
-            params = asdict(self._params())  # type: ignore[attr-defined]
             layouts: dict = {}
             jobs = []
             for pid in ids:
@@ -111,7 +110,9 @@ class JobsMixin:
                     layouts[paper["exam_id"]] = (exam, self._exam_layout(exam))  # type: ignore[attr-defined]
                 jobs.append((paper, *layouts[paper["exam_id"]]))
             job["total"] = len(jobs)
-            args = [(p["source_file"], p["page_index"], layout, params) for p, _, layout in jobs]
+            # Each exam reads with the mark threshold it learned from the reviewer.
+            params = {eid: asdict(self._exam_params(exam)) for eid, (exam, _) in layouts.items()}  # type: ignore[attr-defined]
+            args = [(p["source_file"], p["page_index"], layout, params[p["exam_id"]]) for p, _, layout in jobs]
             for i, outcome in iter_parallel(recognize, args, stop=lambda: job["cancel"]):
                 paper, exam, _ = jobs[i]
                 try:

@@ -203,7 +203,7 @@ class GradingMixin:
             dist[r["grade"]] = dist.get(r["grade"], 0) + 1
         hist = [0] * 10
         for p in pcts:
-            hist[min(9, int(p // 10))] += 1
+            hist[max(0, min(9, int(p // 10)))] += 1  # below 0 (negative totals) is the lowest bar
         papers = self.db.one("""SELECT COUNT(*) AS total, SUM(status='needs_review') AS review, SUM(status='failed') AS failed,
                                        SUM(status='pending') AS pending FROM scanned_papers WHERE exam_id = ?""", (exam["id"],))
         return {

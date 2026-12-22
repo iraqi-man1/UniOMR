@@ -11,7 +11,8 @@ import { ErrorPanel } from "@/components/shell/EngineError";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { Input, Select } from "@/components/ui/input";
-import { Badge, Card, CardHeader, EmptyState, PageHeader, Segmented, Spinner, Switch } from "@/components/ui/misc";
+import { Badge, Card, CardHeader, EmptyState, PageHeader, Segmented, Spinner, StatBar, Switch } from "@/components/ui/misc";
+import { Checkbox } from "@/components/ui/check";
 import { Odometer, PageSkeleton, ProgressLine, TableSkeleton, useWorkProgress } from "@/components/ui/motion";
 import { VirtualRows } from "@/components/ui/virtual";
 import { useToast } from "@/components/ui/toast";
@@ -50,11 +51,11 @@ function Stat({ label, value }: { label: string; value: string | number | null |
     try { await navigator.clipboard.writeText(String(value)); setCopied(true); window.setTimeout(() => setCopied(false), 1200); } catch { /* clipboard unavailable */ }
   };
   return (
-    <Card role="button" tabIndex={0} title={t("hc.copyStat")} onClick={() => void copy()} onKeyDown={(e) => { if (e.key === "Enter") void copy(); }}
-      className="u-lift relative cursor-copy px-4 py-3 transition-colors hover:border-accent/40">
-      <div className="text-[12px] text-muted">{label}</div><div className="mt-0.5"><Odometer value={value} className="text-xl font-semibold" /></div>
+    <div role="button" tabIndex={0} title={t("hc.copyStat")} onClick={() => void copy()} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); void copy(); } }}
+      className="relative min-w-0 flex-1 basis-[132px] cursor-copy bg-surface px-4 py-3 transition-colors hover:bg-surface-2 focus-visible:-outline-offset-2">
+      <div className="truncate text-xs text-muted">{label}</div><div className="mt-0.5 leading-7"><Odometer value={value} className="text-xl font-semibold" /></div>
       {copied && <span className="u-pop absolute end-2 top-2 flex size-5 items-center justify-center rounded-full bg-success text-white"><CheckCircle2 className="size-3.5" /></span>}
-    </Card>
+    </div>
   );
 }
 
@@ -88,7 +89,7 @@ function ResultsView({ examId }: { examId: number }) {
       )}
       {curveOpen && <CurveDialog examId={examId} current={s.curve} onClose={() => setCurveOpen(false)} onApplied={refresh} />}
       {s.graded > 0 && <KeySuspectBanner key={rev} examId={examId} versions={exam.data?.version_letters?.length ?? 1} onChanged={refresh} />}
-      <div className="u-stagger mb-4 grid grid-cols-2 gap-3 md:grid-cols-4 xl:grid-cols-8">
+      <StatBar className="mb-4 grid grid-cols-4 xl:grid-cols-8">
         <Stat label={t("rs.graded")} value={`${s.graded}${s.enrolled ? ` / ${s.enrolled}` : ""}`} />
         <Stat label={t("rs.mean")} value={pct(s.mean)} />
         <Stat label={t("rs.median")} value={pct(s.median)} />
@@ -97,24 +98,24 @@ function ResultsView({ examId }: { examId: number }) {
         <Stat label={t("rs.lowest")} value={pct(s.lowest)} />
         <Stat label={t("rs.passRate")} value={pct(s.pass_rate)} />
         <Stat label={t("rs.absent")} value={s.enrolled ? s.absent : "—"} />
-      </div>
+      </StatBar>
       {s.reliability && <ReliabilityCard r={s.reliability} />}
       {s.papers.review > 0 && (
-        <div className="mb-4 flex items-center gap-3 rounded-lg border border-warning/30 bg-warning-soft px-4 py-2.5 text-[13px]">
+        <div className="mb-4 flex items-center gap-3 rounded-lg border border-warning/30 bg-warning-soft px-4 py-2.5 text-sm">
           <Badge tone="warning">{s.papers.review}</Badge>{t("sc.status.needs_review")}
           <Button size="sm" className="ms-auto" onClick={() => navigate(`/scan/${examId}`)}>{t("sc.review")}</Button>
         </div>
       )}
       {!s.graded ? <Card><EmptyState icon={<FileText />} title={t("rs.empty")} steps={[t("es.rs.1"), t("es.rs.2"), t("es.rs.3")]} tip={t("es.rs.tip")} action={<Button variant="primary" onClick={() => navigate(`/scan/${examId}`)}>{t("ex.scanNow")}</Button>} /></Card> : (
         <>
-          <div className="mb-4 grid gap-4 lg:grid-cols-2 2xl:grid-cols-3">
+          <div className="mb-5 grid gap-4 lg:grid-cols-2 xl:grid-cols-3 lg:max-xl:[&>:last-child]:col-span-2">
             <Distribution s={s} active={range} onPick={(r) => { setRange(r); setTab("students"); window.setTimeout(() => tableRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 50); }} />
             <BoxPlotCard s={s} />
             <Card>
               <CardHeader title={t("rs.grades")} />
               <ul className="space-y-1.5 p-4">
                 {s.grade_distribution.map((g, i) => (
-                  <li key={g.grade} className="flex items-center gap-3 text-[12.5px]">
+                  <li key={g.grade} className="flex items-center gap-3 text-xs">
                     <span className="w-40 truncate" dir="auto">{g.grade}</span>
                     <div className="h-3 flex-1 overflow-hidden rounded bg-surface-2"><div className="u-grow-x h-full rounded bg-accent/80" style={{ width: `${s.graded ? (100 * g.count) / s.graded : 0}%`, animationDelay: `${i * 70}ms` }} /></div>
                     <span className="tabular w-8 text-end">{g.count}</span>
@@ -149,13 +150,13 @@ function Distribution({ s, active, onPick }: { s: ResultSummary; active: [number
         {s.histogram.map((h, i) => (
           <button type="button" key={h.from} disabled={!h.count} onClick={() => onPick(active?.[0] === h.from ? null : [h.from, h.to])}
             className={cn("group flex flex-1 flex-col items-center gap-1 rounded-t transition-opacity", h.count && "cursor-pointer", active && active[0] !== h.from && "opacity-40")}>
-            <span className="tabular u-fade text-[11px] text-muted" style={{ animationDelay: `${300 + i * 45}ms` }}>{h.count || ""}</span>
+            <span className="tabular u-fade text-2xs text-muted" style={{ animationDelay: `${300 + i * 45}ms` }}>{h.count || ""}</span>
             <div className={cn("u-grow-y w-full rounded-t transition-[filter] group-hover:brightness-110", h.from >= s.pass_percentage ? "bg-accent" : "bg-danger/60")}
               style={{ height: `${(100 * h.count) / max}px`, animationDelay: `${i * 45}ms` }} />
           </button>
         ))}
       </div>
-      <div dir="ltr" className="flex gap-1.5 px-5 pb-3 text-[10.5px] text-muted">{s.histogram.map((h) => <span key={h.from} className="flex-1 text-center">{h.from}</span>)}</div>
+      <div dir="ltr" className="flex gap-1.5 px-5 pb-3 text-2xs text-muted">{s.histogram.map((h) => <span key={h.from} className="flex-1 text-center">{h.from}</span>)}</div>
     </Card>
   );
 }
@@ -273,7 +274,7 @@ function StudentTable({ examId, passPct, range, onClearRange }: { examId: number
         <Input data-shortcut="results.search" data-hint="search" className="max-w-xs" dir="auto" placeholder={t("rs.smartSearch")} value={search} onChange={(e) => setSearch(e.target.value)} />
         <Hint id="search" title="hint.search.t" text="hint.search.b" delay={2400} />
         {parsed.filters.map((f) => (
-          <span key={f.token} className="u-pop flex items-center gap-1.5 rounded-full border border-accent/40 bg-accent-soft px-2.5 py-1 text-[12px] text-accent-strong">
+          <span key={f.token} className="u-pop flex items-center gap-1.5 rounded-full border border-accent/40 bg-accent-soft px-2.5 py-1 text-xs text-accent-strong">
             <Filter className="size-3" />{filterLabel(f, t, passPct)}
             <button type="button" aria-label={t("rs.clearFilter")} onClick={() => { const v = dropToken(search, f.token); setSearch(v); setQ((x) => ({ ...x, search: v })); }} className="rounded-full hover:bg-accent/15"><X className="size-3" /></button>
           </span>
@@ -282,20 +283,20 @@ function StudentTable({ examId, passPct, range, onClearRange }: { examId: number
           <option value="">{t("st.allDepartments")}</option>{depts.map((d) => <option key={d}>{d}</option>)}
         </Select>
         {range && (
-          <span className="u-pop flex items-center gap-1.5 rounded-full border border-accent/40 bg-accent-soft px-3 py-1 text-[12.5px] text-accent-strong">
+          <span className="u-pop flex items-center gap-1.5 rounded-full border border-accent/40 bg-accent-soft px-3 py-1 text-xs text-accent-strong">
             {t("rs.filterRange", { from: range[0], to: range[1] })}
             <button type="button" aria-label={t("rs.clearFilter")} onClick={onClearRange} className="rounded-full hover:bg-accent/15"><X className="size-3.5" /></button>
           </span>
         )}
-        <span className="ms-auto text-[12px] text-muted">{t("col.tip")}</span>
+        <span className="ms-auto text-xs text-muted">{t("col.tip")}</span>
       </div>
       <div ref={scrollRef} className="max-h-[60vh] overflow-auto">
-        <table className="w-full table-fixed text-[13px]" style={{ minWidth: columns.width + 44 }}>
+        <table className="w-full table-fixed text-sm" style={{ minWidth: columns.width + 44 }}>
           {columns.colgroup(44)}
-          <thead className="sticky top-0 z-10 bg-surface-2 text-[12px] text-muted">
+          <thead className="sticky top-0 z-10 bg-surface-2 text-xs text-muted">
             <tr>
               <th className="px-3 py-2" onContextMenu={columns.headerMenu}>
-                <input type="checkbox" aria-label={t("sel.all")} checked={allOn} onChange={() => setSel(allOn ? new Set() : new Set(list.map((r) => r.paper_id)))} className="size-4 accent-[var(--accent)]" />
+                <Checkbox aria-label={t("sel.all")} checked={allOn} indeterminate={!allOn && chosen.length > 0} onChange={() => setSel(allOn ? new Set() : new Set(list.map((r) => r.paper_id)))} />
               </th>
               {columns.headers}
             </tr>
@@ -308,7 +309,7 @@ function StudentTable({ examId, passPct, range, onClearRange }: { examId: number
                 <td className="select-none px-3 py-2" onClick={(e) => { e.stopPropagation(); if (e.shiftKey) toggle(r.paper_id, true); }}
                   onPointerDown={(e) => { if (e.shiftKey || e.button !== 0) return; e.preventDefault(); const on = !sel.has(r.paper_id); drag.current = on; anchor.current = r.paper_id;
                     setSel((cur) => { const n = new Set(cur); if (on) n.add(r.paper_id); else n.delete(r.paper_id); return n; }); }}>
-                  <input type="checkbox" aria-label={t("cm.select")} checked={sel.has(r.paper_id)} readOnly className="pointer-events-none size-4 accent-[var(--accent)]" />
+                  <Checkbox aria-label={t("cm.select")} checked={sel.has(r.paper_id)} onChange={() => toggle(r.paper_id, false)} className="pointer-events-none" />
                 </td>
                 {columns.cells(r)}
               </tr>
@@ -341,9 +342,9 @@ function ScoreCell({ r, pass, delta }: { r: ResultRow; pass: number; delta?: num
         <span className={cn("absolute inset-y-0 start-0 rounded-full transition-[width] duration-700", ok ? "bg-success/80" : "bg-danger/75")} style={{ width: `${p}%` }} />
         <span className="absolute -inset-y-0.5 w-px bg-fg/45" style={{ insetInlineStart: `${pass}%` }} />
       </span>
-      <span className={cn("tabular w-11 shrink-0 text-end text-[12px] font-semibold", ok ? "text-success" : "text-danger")} dir="ltr">{r.percentage}%</span>
+      <span className={cn("tabular w-11 shrink-0 text-end text-xs font-semibold", ok ? "text-success" : "text-danger")} dir="ltr">{r.percentage}%</span>
       {delta != null && (
-        <span className={cn("u-pop tabular shrink-0 rounded px-1 text-[11px] font-semibold", delta > 0 ? "bg-success-soft text-success" : "bg-danger-soft text-danger")} dir="ltr">
+        <span className={cn("u-pop tabular shrink-0 rounded px-1 text-2xs font-semibold", delta > 0 ? "bg-success-soft text-success" : "bg-danger-soft text-danger")} dir="ltr">
           {delta > 0 ? "▲ +" : "▼ "}{delta}
         </span>
       )}
@@ -390,9 +391,9 @@ function StudentDialog({ row, list, onPick, onClose }: { row: ResultRow; list: R
         {list.length > 1 && i >= 0 && (
           <span className="me-auto flex items-center gap-1.5">
             <Button size="icon" variant="ghost" disabled={!prev} aria-label={t("rs.prevStudent")} title={t("rs.prevStudent")} onClick={() => prev && onPick(prev)}><ChevronLeft className="rtl:rotate-180" /></Button>
-            <span className="tabular text-[12px] text-muted" dir="ltr">{i + 1} / {list.length}</span>
+            <span className="tabular text-xs text-muted" dir="ltr">{i + 1} / {list.length}</span>
             <Button size="icon" variant="ghost" disabled={!next} aria-label={t("rs.nextStudent")} title={t("rs.nextStudent")} onClick={() => next && onPick(next)}><ChevronRight className="rtl:rotate-180" /></Button>
-            <span className="ms-1 hidden text-[11.5px] text-muted sm:inline">{t("rs.arrowsHint")}</span>
+            <span className="ms-1 hidden text-xs text-muted sm:inline">{t("rs.arrowsHint")}</span>
           </span>
         )}
         <Button onClick={() => navigate(`/scan/${row.exam_id}/review/${row.paper_id}`)}>{t("sc.review")}</Button>
@@ -402,12 +403,12 @@ function StudentDialog({ row, list, onPick, onClose }: { row: ResultRow; list: R
         }}><FileText />PDF</Button>
       </>}>
       <div key={row.paper_id} className="u-fade">
-        <div className="mb-3 flex flex-wrap gap-4 text-[13px]">
-          <span>{t("sc.score")}: <b className="tabular">{row.score} / {row.max_score}</b> ({row.percentage}%)</span>
+        <div className="mb-3 flex flex-wrap gap-4 text-sm">
+          <span>{t("sc.score")}: <bdi dir="ltr" className="tabular"><b>{row.score} / {row.max_score}</b> ({row.percentage}%)</bdi></span>
           <span dir="auto">{row.grade}</span><span>{t("rs.rank")} {row.rank}</span>
         </div>
         {!data ? <TableSkeleton rows={8} cols={5} /> : (
-          <div className="grid grid-cols-[repeat(auto-fill,minmax(120px,1fr))] gap-1.5 text-[12.5px]">
+          <div className="grid grid-cols-[repeat(auto-fill,minmax(120px,1fr))] gap-1.5 text-xs">
             {data.answers.map((a) => (
               <div key={a.question} className={cn("flex items-center gap-2 rounded border px-2 py-1",
                 a.outcome === "correct" ? "border-success/30 bg-success-soft" : a.outcome === "blank" ? "border-border" : a.outcome ? "border-danger/30 bg-danger-soft" : "border-border")}>
@@ -435,14 +436,14 @@ function QuestionTable({ examId, versions, keyBy }: { examId: number; versions: 
     <div className="grid gap-4 xl:grid-cols-[1fr_300px]">
       {versions.length > 1 && (
         <div className="flex items-center gap-2 xl:col-span-2">
-          <span className="text-[13px] text-muted">{groupTitle(keyBy, t)}</span>
+          <span className="text-sm text-muted">{groupTitle(keyBy, t)}</span>
           <Segmented value={version} onChange={setVersion} options={versions.map((v) => ({ value: v, label: !keyBy || keyBy === "version" ? v : groupLabel(keyBy, v, t) }))} />
         </div>
       )}
       <Card className="overflow-hidden">
         <div className="max-h-[65vh] overflow-auto">
-          <table className="w-full text-[12.5px]">
-            <thead className="sticky top-0 bg-surface-2 text-[12px] text-muted">
+          <table className="w-full text-xs">
+            <thead className="sticky top-0 bg-surface-2 text-xs text-muted">
               <tr>{["rs.q", "rs.key", "rs.p", "rs.disc", "rs.options", "rs.distractors", "rs.blank"].map((k) => <th key={k} className="px-3 py-2 text-start font-medium">{t(k as TKey)}</th>)}</tr>
             </thead>
             <tbody className="u-stagger divide-y divide-border">
@@ -456,7 +457,7 @@ function QuestionTable({ examId, versions, keyBy }: { examId: number; versions: 
                   <td className="px-3 py-1.5">
                     <div dir="ltr" className="flex h-5 w-56 overflow-hidden rounded bg-surface-2">
                       {q.options.map((o) => o.pct > 0 && (
-                        <div key={o.letter} title={`${o.letter}: ${o.pct}%`} className={cn("flex items-center justify-center text-[10px] font-semibold", o.is_key ? "bg-accent text-accent-fg" : "bg-border-strong/70 text-fg")} style={{ width: `${o.pct}%` }}>
+                        <div key={o.letter} title={`${o.letter}: ${o.pct}%`} className={cn("flex items-center justify-center text-2xs font-semibold", o.is_key ? "bg-accent text-accent-fg" : "bg-border-strong/70 text-fg")} style={{ width: `${o.pct}%` }}>
                           {o.pct >= 9 ? o.letter : ""}
                         </div>
                       ))}
@@ -483,7 +484,7 @@ function QuestionTable({ examId, versions, keyBy }: { examId: number; versions: 
         {([["rs.hardest", hardest, (q: QuestionStat) => `${Math.round(q.p! * 100)}%`], ["rs.mostWrong", wrong, (q: QuestionStat) => `${q.incorrect_pct}%${q.most_common_wrong ? ` → ${q.most_common_wrong.letter}` : ""}`]] as const).map(([title, list, fmt]) => (
           <Card key={title}>
             <CardHeader title={t(title)} />
-            <ul className="divide-y divide-border">{list.map((q) => <li key={q.question} className="flex justify-between px-4 py-1.5 text-[13px]"><span>{t("rs.q")} {q.question} <span className="text-muted">({q.key})</span></span><span className="tabular">{fmt(q)}</span></li>)}</ul>
+            <ul className="divide-y divide-border">{list.map((q) => <li key={q.question} className="flex justify-between px-4 py-1.5 text-sm"><span>{t("rs.q")} {q.question} <span className="text-muted">({q.key})</span></span><span className="tabular">{fmt(q)}</span></li>)}</ul>
           </Card>
         ))}
       </div>
@@ -498,13 +499,13 @@ function GroupsView({ examId }: { examId: number }) {
   return (
     <Card className="overflow-hidden">
       <div className="flex flex-wrap items-center gap-3 border-b border-border px-5 py-3">
-        <span className="text-[13px] text-muted">{t("gr.by")}</span>
+        <span className="text-sm text-muted">{t("gr.by")}</span>
         <Segmented value={by} onChange={setBy} options={(["department", "section", "stage", "exam_version"] as const).map((v) => ({ value: v, label: t(`gr.${v}` as TKey) }))} />
       </div>
       {!data ? <div className="p-4"><TableSkeleton rows={5} cols={4} /></div> : (
         <div className="overflow-auto">
-          <table className="w-full text-[13px]">
-            <thead className="bg-surface-2 text-[12px] text-muted">
+          <table className="w-full text-sm">
+            <thead className="bg-surface-2 text-xs text-muted">
               <tr>
                 {["gr.group", "gr.count", "rs.mean", "rs.median", "rs.highest", "rs.lowest", "rs.passRate"].map((k) => <th key={k} className="px-3 py-2 text-start font-medium">{t(k as TKey)}</th>)}
                 {data.grades.map((g) => <th key={g} className="px-3 py-2 text-start font-medium" dir="auto">{g}</th>)}
@@ -540,16 +541,17 @@ export function ReportsPage({ examId }: { examId?: number }) {
   const [done, setDone] = useState<{ kind: string; file: string } | null>(null);
   const exam = exams.data?.find((e) => e.id === examId);
   if (exams.error) return <ErrorPanel error={exams.error} onRetry={exams.reload} />;
-  const items: { kind: string; title: TKey; hint: TKey; ext: "xlsx" | "pdf" | "zip"; icon: typeof FileText }[] = [
-    { kind: "excel", title: "rp.excel", hint: "rp.excelHint", ext: "xlsx", icon: FileSpreadsheet },
-    { kind: "results", title: "rp.results", hint: "rp.resultsHint", ext: "pdf", icon: FileText },
-    { kind: "students", title: "rp.students", hint: "rp.studentsHint", ext: "pdf", icon: FileText },
-    { kind: "questions", title: "rp.questions", hint: "rp.questionsHint", ext: "pdf", icon: FileText },
-    { kind: "statistics", title: "rp.statistics", hint: "rp.statisticsHint", ext: "pdf", icon: FileText },
-    { kind: "groups", title: "rp.groups", hint: "rp.groupsHint", ext: "pdf", icon: FileText },
-    { kind: "similarity", title: "rp.similarity", hint: "rp.similarityHint", ext: "pdf", icon: FileText },
-    { kind: "presentation", title: "rp.presentation", hint: "rp.presentationHint", ext: "pdf", icon: Presentation },
-    { kind: "zip", title: "rp.zip", hint: "rp.zipHint", ext: "zip", icon: FileArchive },
+  type Group = "hand" | "class" | "analysis";
+  const items: { kind: string; title: TKey; hint: TKey; ext: "xlsx" | "pdf" | "zip"; icon: typeof FileText; group: Group }[] = [
+    { kind: "excel", title: "rp.excel", hint: "rp.excelHint", ext: "xlsx", icon: FileSpreadsheet, group: "hand" },
+    { kind: "results", title: "rp.results", hint: "rp.resultsHint", ext: "pdf", icon: FileText, group: "hand" },
+    { kind: "students", title: "rp.students", hint: "rp.studentsHint", ext: "pdf", icon: FileText, group: "class" },
+    { kind: "questions", title: "rp.questions", hint: "rp.questionsHint", ext: "pdf", icon: FileText, group: "analysis" },
+    { kind: "statistics", title: "rp.statistics", hint: "rp.statisticsHint", ext: "pdf", icon: FileText, group: "analysis" },
+    { kind: "groups", title: "rp.groups", hint: "rp.groupsHint", ext: "pdf", icon: FileText, group: "analysis" },
+    { kind: "similarity", title: "rp.similarity", hint: "rp.similarityHint", ext: "pdf", icon: FileText, group: "analysis" },
+    { kind: "presentation", title: "rp.presentation", hint: "rp.presentationHint", ext: "pdf", icon: Presentation, group: "class" },
+    { kind: "zip", title: "rp.zip", hint: "rp.zipHint", ext: "zip", icon: FileArchive, group: "class" },
   ];
   const [exportOpen, setExportOpen] = useState(false);
   const run = async (kind: string, ext: string) => {
@@ -577,23 +579,25 @@ export function ReportsPage({ examId }: { examId?: number }) {
   return (
     <>
       <PageHeader title={t("rp.title")} subtitle={t("rp.subtitle")} actions={exams.data?.length ? <ExamPicker value={examId} base="reports" /> : undefined} />
-      {exams.data && !exams.data.length ? <NoExams /> : !exam ? <Spinner /> : (
+      {exams.data && !exams.data.length ? <NoExams /> : !exam ? <PageSkeleton header={false} stats={0} /> : (
         <>
-          <div className="mb-4 flex items-center gap-3 text-[13px]"><span>{t("rp.lang")}</span>
+          <div className="mb-4 flex items-center gap-3 text-sm"><span>{t("rp.lang")}</span>
             <Segmented value={rlang} onChange={setRlang} options={[{ value: "ar", label: "العربية" }, { value: "en", label: "English" }]} /></div>
-          {!exam.graded && <p className="mb-4 text-[13px] text-warning">{t("rp.noResults")}</p>}
-          <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-            {items.map((it) => (
-              <ReportCard key={it.kind} icon={it.icon} title={t(it.title)} hint={t(it.hint)} busy={busy === it.kind}
-                disabled={!exam.graded || !!busy} done={done?.kind === it.kind ? done.file : null} onRun={() => run(it.kind, it.ext)} />
+          {!exam.graded && <p className="mb-4 text-sm text-warning">{t("rp.noResults")}</p>}
+          <div className="grid items-start gap-5 xl:grid-cols-3">
+            {(["hand", "class", "analysis"] as const).map((g) => (
+              <section key={g}>
+                <h2 className="mb-2 text-sm font-semibold">{t(`rp.g.${g}` as TKey)}</h2>
+                <Card className="divide-y divide-border">
+                  {items.filter((it) => it.group === g).map((it) => (
+                    <ReportRow key={it.kind} icon={it.icon} title={t(it.title)} hint={t(it.hint)} busy={busy === it.kind} primary={it.kind === "excel"}
+                      disabled={!exam.graded || !!busy} done={done?.kind === it.kind ? done.file : null} onRun={() => run(it.kind, it.ext)} />
+                  ))}
+                  {g === "hand" && <ReportRow icon={TableProperties} title={t("rp.export")} hint={t("rp.exportHint")} action={t("rp.exportChoose")}
+                    busy={false} done={null} disabled={!exam.graded || !!busy} onRun={() => setExportOpen(true)} />}
+                </Card>
+              </section>
             ))}
-            <Card className="flex flex-col gap-3 border-accent/40 p-4">
-              <div className="flex items-start gap-3">
-                <TableProperties className="mt-0.5 size-5 text-accent" />
-                <div><div className="font-semibold">{t("rp.export")}</div><div className="text-[12.5px] text-muted">{t("rp.exportHint")}</div></div>
-              </div>
-              <Button className="self-start" variant="primary" disabled={!exam.graded || !!busy} onClick={() => setExportOpen(true)}>{t("rp.exportChoose")}</Button>
-            </Card>
           </div>
           <CustomExportDialog open={exportOpen} onClose={() => setExportOpen(false)} examId={exam.id} examName={exam.name} lang={rlang} />
         </>
@@ -604,25 +608,27 @@ export function ReportsPage({ examId }: { examId?: number }) {
 
 /** One report: while it is being made a progress line fills up, then a
  *  check mark with the file name appears for a few seconds. */
-function ReportCard({ icon: Icon, title, hint, busy, disabled, done, onRun }: {
-  icon: typeof FileText; title: string; hint: string; busy: boolean; disabled: boolean; done: string | null; onRun: () => void;
+function ReportRow({ icon: Icon, title, hint, busy, disabled, done, onRun, action, primary }: {
+  icon: typeof FileText; title: string; hint: string; busy: boolean; disabled: boolean; done: string | null; onRun: () => void; action?: string; primary?: boolean;
 }) {
   const { t } = useI18n();
   const work = useWorkProgress(busy);
   return (
-    <Card className={cn("flex flex-col gap-3 p-4 transition-colors duration-300", busy && "border-accent/50", done && "border-success/50")}>
-      <div className="flex items-start gap-3">
-        <Icon className={cn("mt-0.5 size-5 text-accent", busy && "animate-pulse")} />
-        <div><div className="font-semibold">{title}</div><div className="text-[12.5px] text-muted">{hint}</div></div>
+    <div className="flex flex-col gap-2.5 px-4 py-3.5">
+      <div className="flex items-center gap-3">
+        <Icon className={cn("size-5 shrink-0 self-start text-accent", busy && "animate-pulse")} />
+        <div className="min-w-0 flex-1"><div className="text-sm font-semibold leading-5">{title}</div><div className="mt-0.5 text-xs leading-snug text-muted">{hint}</div></div>
+        <Button size="sm" variant={primary ? "primary" : "secondary"} className="min-w-20 shrink-0" disabled={disabled} onClick={onRun} aria-label={`${action ?? t("rp.generate")}: ${title}`}>
+          {busy ? <Spinner /> : action ?? t("rp.generate")}
+        </Button>
       </div>
       <ProgressLine value={work} label={busy ? t("rp.making") : undefined} />
       {done && !busy && (
-        <div className="u-pop flex items-center gap-2 rounded-lg bg-success/10 px-3 py-2 text-[12.5px] text-success">
+        <div className="u-pop flex items-center gap-2 rounded-md bg-success-soft px-3 py-1.5 text-xs text-success">
           <CheckCircle2 className="size-4 shrink-0" /><span className="min-w-0 truncate" dir="auto">{t("rp.ready", { file: done })}</span>
         </div>
       )}
-      <Button className="self-start" variant="primary" disabled={disabled} onClick={onRun}>{busy ? <Spinner /> : null}{busy ? t("rp.making") : t("rp.generate")}</Button>
-    </Card>
+    </div>
   );
 }
 
@@ -657,7 +663,7 @@ function CustomExportDialog({ open, onClose, examId, examName, lang }: { open: b
     <Dialog open={open} onClose={onClose} title={t("rp.export")} className="w-[min(94vw,640px)]"
       footer={<><Button variant="ghost" onClick={onClose}>{t("common.cancel")}</Button><Button variant="primary" disabled={busy || !list.length} onClick={run}>{busy && <Spinner />}{t("rp.generate")}</Button></>}>
       {!cols.data ? <Spinner /> : (
-        <div className="grid gap-4 text-[13px] sm:grid-cols-2">
+        <div className="grid gap-4 text-sm sm:grid-cols-2">
           <div>
             <div className="mb-2 font-medium">{t("rp.exportOrder")}</div>
             <ol className="space-y-1">
@@ -676,7 +682,7 @@ function CustomExportDialog({ open, onClose, examId, examName, lang }: { open: b
               <div className="mb-2 font-medium">{t("rp.exportAdd")}</div>
               <div className="flex flex-wrap gap-1.5">
                 {cols.data.columns.filter((c) => !list.includes(c.key)).map((c) => (
-                  <button key={c.key} type="button" onClick={() => setChosen([...list, c.key])} className="rounded-md border border-dashed border-border-strong px-2 py-1 text-[12.5px] hover:border-accent hover:text-accent-strong">+ {lang === "ar" ? c.ar : c.en}</button>
+                  <button key={c.key} type="button" onClick={() => setChosen([...list, c.key])} className="rounded-md border border-dashed border-border-strong px-2 py-1 text-xs hover:border-accent hover:text-accent-strong">+ {lang === "ar" ? c.ar : c.en}</button>
                 ))}
               </div>
             </div>

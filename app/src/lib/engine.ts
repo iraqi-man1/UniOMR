@@ -11,6 +11,8 @@ import type {
   SelfTestResult, SystemInfo, Template, TemplateSummary, SimilarityResult, GroupsResult, ExamFolder, RemarkComparison,
 } from "./types";
 
+import { engineData, engineText } from "./enginetext";
+
 export class EngineError extends Error {
   code: string;
   data: unknown;
@@ -44,7 +46,7 @@ export async function call<T>(method: string, params: Record<string, unknown> = 
   } catch (e) {
     throw new EngineError("engine_unreachable", e instanceof Error ? e.message : String(e));
   }
-  if (resp.error) throw new EngineError(resp.error.code, resp.error.message, resp.error.data);
+  if (resp.error) throw new EngineError(resp.error.code, engineText(resp.error.message), engineData(resp.error.data));
   return resp.result as T;
 }
 

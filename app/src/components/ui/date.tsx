@@ -51,32 +51,32 @@ export function DateInput({ value, onChange, id, className, placeholder }: { val
   return (
     <>
       <button ref={btn} id={id} type="button" onClick={() => { setMonth(sel ?? new Date()); setOpen((o) => !o); }} aria-haspopup="dialog" aria-expanded={open}
-        className={cn("inline-flex h-9 w-full items-center justify-between gap-2 rounded-md border border-border-strong/80 bg-surface px-3 text-start text-sm transition-colors hover:border-border-strong focus-visible:border-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40", open && "border-accent ring-2 ring-ring/30", className)}>
+        className={cn("inline-flex h-9 w-full items-center justify-between gap-2 rounded-md border border-border-strong bg-surface px-3 text-start text-sm transition-colors hover:border-border-strong focus-visible:border-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40", open && "border-accent ring-2 ring-ring/30", className)}>
         <span className={cn("tabular", !sel && "text-muted")}>{sel ? sel.toLocaleDateString(locale, { day: "numeric", month: "long", year: "numeric" }) : placeholder ?? t("dt.pick")}</span>
         <CalendarDays className="size-4 shrink-0 text-muted" />
       </button>
       {open && pos && createPortal(
         <div ref={pop} role="dialog" aria-label={t("dt.pick")} dir={lang === "ar" ? "rtl" : "ltr"}
-          className="fixed z-[100] w-[280px] rounded-xl border border-border bg-surface p-3 text-fg shadow-[0_16px_40px_-10px_rgb(15_23_42/0.35)]"
+          className="fixed z-[100] w-[280px] rounded-xl border border-border bg-surface p-3 text-fg shadow-lg"
           style={{ ...(pos.rtl ? { right: pos.right } : { left: pos.left }), ...(pos.up ? { bottom: window.innerHeight - pos.top } : { top: pos.top }) }}>
           <div className="mb-2 flex items-center justify-between">
             <button type="button" aria-label={t("dt.prev")} onClick={() => setMonth(new Date(y, m - 1, 1))} className="rounded-md p-1.5 text-muted hover:bg-surface-2 hover:text-fg"><ChevronRight className="size-4 ltr:rotate-180" /></button>
-            <span className="text-[13.5px] font-semibold">{first.toLocaleDateString(locale, { month: "long", year: "numeric" })}</span>
+            <span className="text-sm font-semibold">{first.toLocaleDateString(locale, { month: "long", year: "numeric" })}</span>
             <button type="button" aria-label={t("dt.next")} onClick={() => setMonth(new Date(y, m + 1, 1))} className="rounded-md p-1.5 text-muted hover:bg-surface-2 hover:text-fg"><ChevronLeft className="size-4 ltr:rotate-180" /></button>
           </div>
           <div className="grid grid-cols-7 gap-0.5 text-center">
-            {weekdays.map((w, i) => <span key={i} className="py-1 text-[11px] font-medium text-muted">{w}</span>)}
+            {weekdays.map((w, i) => <span key={i} className="py-1 text-2xs font-medium text-muted">{w}</span>)}
             {cells.map((d, i) => d ? (
               <button key={i} type="button" onClick={() => pick(d)}
-                className={cn("tabular h-8 rounded-md text-[12.5px] transition-colors hover:bg-surface-2",
+                className={cn("tabular h-8 rounded-md text-xs transition-colors hover:bg-surface-2",
                   iso(d) === todayIso && "font-bold text-accent-strong", sel && iso(d) === iso(sel) && "bg-accent text-accent-fg hover:bg-accent-hover")}>
                 {d.getDate()}
               </button>
             ) : <span key={i} />)}
           </div>
           <div className="mt-2 flex justify-between border-t border-border pt-2">
-            <button type="button" onClick={() => pick(new Date())} className="rounded-md px-2 py-1 text-[12.5px] font-medium text-accent-strong hover:bg-accent-soft">{t("dt.today")}</button>
-            {sel && <button type="button" onClick={() => pick(null)} className="flex items-center gap-1 rounded-md px-2 py-1 text-[12.5px] text-muted hover:bg-surface-2"><X className="size-3.5" />{t("dt.clear")}</button>}
+            <button type="button" onClick={() => pick(new Date())} className="rounded-md px-2 py-1 text-xs font-medium text-accent-strong hover:bg-accent-soft">{t("dt.today")}</button>
+            {sel && <button type="button" onClick={() => pick(null)} className="flex items-center gap-1 rounded-md px-2 py-1 text-xs text-muted hover:bg-surface-2"><X className="size-3.5" />{t("dt.clear")}</button>}
           </div>
         </div>,
         portalHost(btn.current),

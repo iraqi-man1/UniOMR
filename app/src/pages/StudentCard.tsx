@@ -47,7 +47,7 @@ function Ring({ pct, pass }: { pct: number; pass: boolean }) {
       <circle cx="32" cy="32" r={r} fill="none" strokeWidth="6" className="stroke-surface-2" />
       <circle cx="32" cy="32" r={r} fill="none" strokeWidth="6" strokeLinecap="round"
         className={cn("transition-[stroke-dashoffset] duration-700", pass ? "stroke-accent" : "stroke-danger")} style={{ strokeDasharray: c, strokeDashoffset: c * (1 - Math.min(1, pct / 100)) }} />
-      <text x="32" y="32" dominantBaseline="central" textAnchor="middle" className="rotate-90 fill-fg text-[13px] font-bold" style={{ transformOrigin: "32px 32px" }}>{Math.round(pct)}%</text>
+      <text x="32" y="32" dominantBaseline="central" textAnchor="middle" className="rotate-90 fill-fg text-sm font-bold" style={{ transformOrigin: "32px 32px" }}>{Math.round(pct)}%</text>
     </svg>
   );
 }
@@ -81,10 +81,10 @@ function StudentCard({ paperId, examId, rank, total }: { paperId: number; examId
   return (
     <div>
       <div className="flex items-start gap-3 border-b border-border bg-surface-2/50 p-4">
-        <span className={cn("flex size-10 shrink-0 items-center justify-center rounded-full text-[14px] font-bold", pass ? "bg-accent-soft text-accent-strong" : "bg-danger-soft text-danger")}>{initials(p.full_name)}</span>
+        <span className={cn("flex size-10 shrink-0 items-center justify-center rounded-full text-sm font-bold", pass ? "bg-accent-soft text-accent-strong" : "bg-danger-soft text-danger")}>{initials(p.full_name)}</span>
         <div className="min-w-0 flex-1">
-          <div className="truncate text-[14.5px] font-semibold" dir="auto">{p.full_name ?? t("rs.unknownStudent")}</div>
-          <div className="truncate text-[12px] text-muted"><span className="tabular" dir="ltr">{number || "—"}</span>{p.department ? ` · ${p.department}` : ""}</div>
+          <div className="truncate text-base font-semibold" dir="auto">{p.full_name ?? t("rs.unknownStudent")}</div>
+          <div className="truncate text-xs text-muted"><span className="tabular" dir="ltr">{number || "—"}</span>{p.department ? ` · ${p.department}` : ""}</div>
         </div>
         {img?.image && (
           <button type="button" title={t("cm.openSheet")} onClick={() => navigate(`/scan/${examId}/review/${paperId}`)}
@@ -95,11 +95,11 @@ function StudentCard({ paperId, examId, rank, total }: { paperId: number; examId
       </div>
       <div className="flex items-center gap-4 p-4">
         {pct != null ? <Ring pct={pct} pass={pass} /> : <div className="size-16" />}
-        <div className="min-w-0 flex-1 space-y-1 text-[12.5px]">
+        <div className="min-w-0 flex-1 space-y-1 text-xs">
           {res && <div className="tabular font-semibold" dir="auto">{res.score} / {res.max_score} · <span>{(lang === "ar" ? res.grade.split(" / ")[0] : res.grade.split(" / ").pop()) ?? res.grade}</span></div>}
           {rank != null && <div className="text-muted">{t("rs.rank")} <b className="tabular text-fg">{rank}</b>{total ? <span className="tabular"> / {total}</span> : null}</div>}
           {diff != null && (
-            <span className={cn("inline-flex rounded-full px-2 py-0.5 text-[11.5px] font-semibold", diff >= 0 ? "bg-success-soft text-success" : "bg-danger-soft text-danger")}>
+            <span className={cn("inline-flex rounded-full px-2 py-0.5 text-xs font-semibold", diff >= 0 ? "bg-success-soft text-success" : "bg-danger-soft text-danger")}>
               <span dir="ltr">{diff >= 0 ? "+" : ""}{diff}</span>&nbsp;{t("hc.vsMean")}
             </span>
           )}
@@ -112,13 +112,13 @@ function StudentCard({ paperId, examId, rank, total }: { paperId: number; examId
               className={cn("size-[11px] rounded-[3px]", a.outcome === "correct" ? "bg-success" : a.outcome === "blank" ? "bg-warning/70" : a.outcome ? "bg-danger" : "bg-border-strong")} />
           ))}
         </div>
-        <div className="mt-2 flex gap-3 text-[11.5px] text-muted">
+        <div className="mt-2 flex gap-3 text-xs text-muted">
           <span><b className="tabular text-success">{counts.correct}</b> {t("rs.correct")}</span>
           <span><b className="tabular text-danger">{counts.wrong}</b> {t("rs.wrong")}</span>
           <span><b className="tabular text-warning">{counts.blank}</b> {t("rs.blank")}</span>
         </div>
       </div>
-      <div className="flex border-t border-border text-[12px]">
+      <div className="flex border-t border-border text-xs">
         <CardAction icon={ExternalLink} label={t("cm.openSheet")} onClick={() => navigate(`/scan/${examId}/review/${paperId}`)} />
         <CardAction icon={FileText} label="PDF" onClick={async () => {
           try { await saveGenerated((o) => api.reports.pdf({ exam_id: examId, kind: "students", lang, paper_ids: [paperId], ...o }), `${p.full_name ?? paperId}.pdf`, "pdf", "application/pdf"); }
@@ -147,25 +147,25 @@ export function QuestionHover({ q, children }: { q: QuestionStat; children: Reac
     <HoverCard width={300} content={() => (
       <div>
         <div className="flex items-baseline justify-between border-b border-border bg-surface-2/50 px-4 py-3">
-          <span className="text-[15px] font-bold">{t("rs.q")} {q.question}</span>
-          <span className="text-[12px] text-muted">{t("rs.key")}: <b className="text-accent-strong">{q.key || "—"}</b></span>
+          <span className="text-base font-bold">{t("rs.q")} {q.question}</span>
+          <span className="text-xs text-muted">{t("rs.key")}: <b className="text-accent-strong">{q.key || "—"}</b></span>
         </div>
-        <div className="grid grid-cols-3 gap-2 px-4 pt-3 text-center text-[11.5px]">
+        <div className="grid grid-cols-3 gap-2 px-4 pt-3 text-center text-xs">
           <div className="rounded-md bg-surface-2 py-1.5"><div className="text-muted">{t("rs.p")}</div><div className="tabular font-semibold">{q.p == null ? "—" : `${Math.round(q.p * 100)}%`}</div></div>
           <div className="rounded-md bg-surface-2 py-1.5"><div className="text-muted">{t("rs.disc")}</div><div className="tabular font-semibold" dir="ltr">{q.discrimination ?? "—"}</div></div>
           <div className="rounded-md bg-surface-2 py-1.5"><div className="text-muted">{t("rs.blank")}</div><div className="tabular font-semibold">{q.blank_pct}%</div></div>
         </div>
         <div className="space-y-1.5 p-4">
           {q.options.map((o, i) => (
-            <div key={o.letter} dir="ltr" className="flex items-center gap-2 text-[12px]">
-              <span className={cn("flex size-5 items-center justify-center rounded-full text-[10.5px] font-bold", o.is_key ? "bg-accent text-accent-fg" : q.key_suspect?.letter === o.letter ? "bg-warning text-white" : "bg-surface-2")}>{o.letter}</span>
+            <div key={o.letter} dir="ltr" className="flex items-center gap-2 text-xs">
+              <span className={cn("flex size-5 items-center justify-center rounded-full text-2xs font-bold", o.is_key ? "bg-accent text-accent-fg" : q.key_suspect?.letter === o.letter ? "bg-warning text-white" : "bg-surface-2")}>{o.letter}</span>
               <div className="h-2.5 flex-1 overflow-hidden rounded bg-surface-2"><div className={cn("u-grow-x h-full rounded", o.is_key ? "bg-accent" : "bg-border-strong")} style={{ width: `${o.pct}%`, animationDelay: `${i * 40}ms` }} /></div>
               <span className="tabular w-11 text-end text-muted">{o.pct}%</span>
             </div>
           ))}
         </div>
         {q.key_suspect && (
-          <div className="flex items-start gap-2 border-t border-warning/30 bg-warning-soft px-4 py-2.5 text-[12px]">
+          <div className="flex items-start gap-2 border-t border-warning/30 bg-warning-soft px-4 py-2.5 text-xs">
             <AlertTriangle className="mt-0.5 size-3.5 shrink-0 text-warning" />{t("ks.badgeTip", { letter: q.key_suspect.letter })} ({q.key_suspect.upper_pct}%)
           </div>
         )}

@@ -37,3 +37,17 @@ export function useUnsavedGuard(dirty: boolean, message?: string) {
     return () => { if (getLeaveBlocker() === mine) setLeaveBlocker(null); window.removeEventListener("beforeunload", unload); };
   }, [dirty, message, confirm, t]);
 }
+
+/** For pages that save by themselves: `flush` runs when the page is left, so an
+ *  edit made just before is saved too. While `pending`, closing the window asks. */
+export function useFlushOnLeave(flush: () => void, pending: boolean) {
+  const latest = useRef(flush);
+  latest.current = flush;
+  useEffect(() => () => latest.current(), []);
+  useEffect(() => {
+    if (!pending) return;
+    const unload = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = ""; };
+    window.addEventListener("beforeunload", unload);
+    return () => window.removeEventListener("beforeunload", unload);
+  }, [pending]);
+}

@@ -39,15 +39,15 @@ export function LiveRun({ run, onStop, onClose, onReview }: { run: Run; onStop: 
           <ProgressRing value={run.importing ? run.importing.pct / 100 : run.n ? run.done / run.n : 0} size={132} stroke={10} tone={done ? "success" : "accent"}>
             {run.importing ? (
               <>
-                <span className="tabular text-[26px] font-bold leading-none" dir="ltr">{run.importing.pct}%</span>
-                <span className="tabular mt-1 text-[12px] text-muted">{run.importing.done}/{run.importing.total} {t("live.files")}</span>
+                <span className="tabular text-2xl font-bold leading-none" dir="ltr">{run.importing.pct}%</span>
+                <span className="tabular mt-1 text-xs text-muted">{run.importing.done}/{run.importing.total} {t("live.files")}</span>
               </>
             ) : done ? (
               <CheckCircle2 className="u-pop size-9 text-success" />
             ) : (
               <>
-                <span className="tabular text-[26px] font-bold leading-none" dir="ltr">{Math.round((100 * run.done) / Math.max(1, run.n))}%</span>
-                <span className="tabular mt-1 text-[12px] text-muted" dir="ltr">{run.done} / {run.n}</span>
+                <span className="tabular text-2xl font-bold leading-none" dir="ltr">{Math.round((100 * run.done) / Math.max(1, run.n))}%</span>
+                <span className="tabular mt-1 text-xs text-muted" dir="ltr">{run.done} / {run.n}</span>
               </>
             )}
           </ProgressRing>
@@ -55,8 +55,8 @@ export function LiveRun({ run, onStop, onClose, onReview }: { run: Run; onStop: 
         <div className="min-w-0 flex-1">
           <div className="flex items-start justify-between gap-3">
             <div>
-              <h3 className="font-display text-[17px] font-bold">{run.importing ? t("job.importing") : done ? t("live.doneTitle") : t("live.title")}</h3>
-              <p className="mt-1 flex items-center gap-1.5 text-[13px] text-muted">
+              <h3 className="font-display text-lg font-semibold">{run.importing ? t("job.importing") : done ? t("live.doneTitle") : t("live.title")}</h3>
+              <p className="mt-1 flex items-center gap-1.5 text-sm text-muted">
                 <Clock className="size-3.5" />
                 {done ? t("live.took", { s: elapsed.toFixed(1) }) : run.done ? t("live.left", { s: left }) : t("live.starting")}
                 {!done && run.done > 0 && <span className="tabular"> · {(1 / Math.max(rate, 1e-3)).toFixed(1)} {t("live.perSec")}</span>}
@@ -99,8 +99,8 @@ function Tally({ tone, icon, label, n }: { tone: "success" | "warning" | "danger
     <div className="flex items-center gap-2 rounded-lg border border-border bg-surface px-2.5 py-2">
       <span className={cn("flex size-7 items-center justify-center rounded-md [&_svg]:size-4", c)}>{icon}</span>
       <div className="leading-tight">
-        <CountUp value={n} duration={400} className="block text-[16px] font-semibold" />
-        <span className="text-[11px] text-muted">{label}</span>
+        <CountUp value={n} duration={400} className="block text-lg font-semibold" />
+        <span className="text-2xs text-muted">{label}</span>
       </div>
     </div>
   );
@@ -127,10 +127,10 @@ function MiniSheet({ p }: { p: PaperRow }) {
       </svg>
       <span className="absolute -bottom-1.5 -end-1.5 flex size-5 items-center justify-center rounded-full border-2 border-surface text-white [&_svg]:size-3"
         style={{ background: color }}>
-        {tone === "success" ? <Check strokeWidth={3} /> : tone === "warning" ? <span className="text-[10px] font-bold">!</span> : <X strokeWidth={3} />}
+        {tone === "success" ? <Check strokeWidth={3} /> : tone === "warning" ? <span className="text-2xs font-bold">!</span> : <X strokeWidth={3} />}
       </span>
       {p.percentage != null && (
-        <span className="tabular absolute inset-x-0 bottom-1 text-center text-[9.5px] font-semibold text-muted">{Math.round(p.percentage)}%</span>
+        <span className="tabular absolute inset-x-0 bottom-1 text-center text-2xs font-semibold text-muted">{Math.round(p.percentage)}%</span>
       )}
     </div>
   );
@@ -190,7 +190,7 @@ function LiveScene({ papers }: { papers: PaperRow[] }) {
         </svg>
         <div className="live-scanline" style={{ animationDuration: `${SCAN_MS}ms` }} />
       </div>
-      <p className="mt-1.5 max-w-[170px] truncate text-center text-[11px] text-muted" title={name}>{t("live.reading")} · {name}</p>
+      <p className="mt-1.5 max-w-[170px] truncate text-center text-2xs text-muted" title={name}>{t("live.reading")} · {name}</p>
     </div>
   );
 }

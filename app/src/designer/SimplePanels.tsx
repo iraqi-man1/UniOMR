@@ -67,7 +67,7 @@ export function ElementsPanel({ design, onToggle, onChange, onChangeArrange }: {
 }
 
 function Labeled({ label, children }: { label: ReactNode; children: ReactNode }) {
-  return <label className="flex flex-col gap-1 text-[13px]"><span className="text-muted">{label}</span>{children}</label>;
+  return <label className="flex flex-col gap-1 text-sm"><span className="text-muted">{label}</span>{children}</label>;
 }
 
 export const BUBBLE_SIZES = { small: 3.6, medium: 4.6, large: 5.4 } as const;
@@ -98,14 +98,14 @@ export function LookPanel({ design, onChange, onArrange, onChangeArrange }: { de
       <Section title={t("sd.group.language")}>
         <Segmented value={design.language} onChange={(v) => onChange({ ...design, language: v })}
           options={[{ value: "ar", label: "عربي" }, { value: "en", label: "English" }, { value: "bilingual", label: t("sd.bilingual") }]} />
-        <p className="text-[12px] text-muted">{t("sd.languageHint")}</p>
+        <p className="text-xs text-muted">{t("sd.languageHint")}</p>
       </Section>
       <Section title={t("sd.group.arrange")}>
-        <p className="text-[12px] text-muted">{t("sd.arrangeHint")}</p>
+        <p className="text-xs text-muted">{t("sd.arrangeHint")}</p>
         <div className="grid grid-cols-2 gap-2">
           {([["top", ArrowUpToLine], ["bottom", ArrowDownToLine], ["right", ArrowRightToLine], ["left", ArrowLeftToLine]] as const).map(([pos, Icon]) => (
             <button key={pos} type="button" onClick={() => onArrange(pos)}
-              className={`flex items-center gap-2 rounded-xl border px-3 py-2 text-[12.5px] transition-colors ${design.preset === pos ? "border-accent bg-accent-soft text-accent-strong" : "border-border hover:bg-surface-2"}`}>
+              className={`flex items-center gap-2 rounded-xl border px-3 py-2 text-xs transition-colors ${design.preset === pos ? "border-accent bg-accent-soft text-accent-strong" : "border-border hover:bg-surface-2"}`}>
               <Icon className="size-4" />{t(`des.arrange.${pos}` as TKey)}
             </button>
           ))}
@@ -131,7 +131,7 @@ export function LookPanel({ design, onChange, onArrange, onChangeArrange }: { de
             {(["classic", "modern", "elegant", "minimal", "bold"] as SheetTheme[]).map((th) => (
               <button key={th} type="button" role="radio" aria-checked={(style.theme ?? "classic") === th}
                 onClick={() => setStyle({ theme: th, ...(th !== "classic" && (style.color ?? "ink") === "ink" ? { color: "navy" as SheetColor } : {}) })}
-                className={cn("flex flex-col items-center gap-1 rounded-lg border p-1.5 text-[11.5px] transition-colors",
+                className={cn("flex flex-col items-center gap-1 rounded-lg border p-1.5 text-xs transition-colors",
                   (style.theme ?? "classic") === th ? "border-accent ring-2 ring-accent/30" : "border-border hover:bg-surface-2")}>
                 <ThemeThumb theme={th} color={th === "classic" ? "#8c9099" : SHEET_COLORS[style.color && style.color !== "ink" ? style.color : "navy"]} />
                 {t(`sd.theme.${th}` as TKey)}
@@ -190,7 +190,7 @@ function ThemeThumb({ theme, color }: { theme: SheetTheme; color: string }) {
 }
 
 function Row({ label, children }: { label: ReactNode; children: ReactNode }) {
-  return <div className="flex flex-col gap-1.5 text-[13px]"><span className="text-fg/85">{label}</span>{children}</div>;
+  return <div className="flex flex-col gap-1.5 text-sm"><span className="text-fg/85">{label}</span>{children}</div>;
 }
 
 /** Question sections: each is an answer block with its own type, count and
@@ -221,25 +221,25 @@ function SectionsPanel({ design, onChange, onChangeArrange }: { design: Design; 
   const remove = (id: string) => secs.length > 1 && onChangeArrange(renumber(secs.filter((b) => b.id !== id)));
   return (
     <Section title={t("sec.group")}>
-      <p className="text-[12px] text-muted">{t("sec.hint")}</p>
+      <p className="text-xs text-muted">{t("sec.hint")}</p>
       <ol className="space-y-2">
         {secs.map((b, i) => (
           <li key={b.id} className="space-y-2 rounded-lg border border-border p-2.5">
-            <div className="flex items-center gap-2 text-[12px] text-muted">
+            <div className="flex items-center gap-2 text-xs text-muted">
               <span className="tabular font-semibold text-fg">{t("sec.n", { n: i + 1 })}</span>
               <span className="tabular">{b.question_start}–{b.question_start + b.question_count - 1}</span>
               <span className="flex-1" />
               {secs.length > 1 && <button type="button" onClick={() => remove(b.id)} className="rounded px-1.5 text-muted hover:text-danger" aria-label={t("common.delete")}>×</button>}
             </div>
-            <Input dir="auto" className="h-8 text-[13px]" placeholder={t("sec.titlePlaceholder")} value={b.title ?? ""}
+            <Input dir="auto" className="h-8 text-sm" placeholder={t("sec.titlePlaceholder")} value={b.title ?? ""}
               onChange={(e) => patch(b.id, { title: e.target.value }, false)} onBlur={() => patch(b.id, {}, true)} />
             <Segmented className="w-full" value={isTF(b) ? "tf" : "mc"} onChange={(v) => patch(b.id, v === "tf" ? { label_set: tfSet, options: 2 } : { label_set: mcSet, options: 4 })}
               options={[{ value: "mc", label: t("sec.mc") }, { value: "tf", label: t("sec.tf") }]} />
             <div className="grid grid-cols-2 gap-2">
-              <label className="flex flex-col gap-1 text-[12px] text-muted">{t("sec.count")}
+              <label className="flex flex-col gap-1 text-xs text-muted">{t("sec.count")}
                 <NumberInput className="h-8" value={b.question_count} min={1} max={300} step={1} onChange={(v) => patch(b.id, { question_count: Math.max(1, Math.min(300, Math.round(v))) })} /></label>
               {!isTF(b) && (
-                <label className="flex flex-col gap-1 text-[12px] text-muted">{t("des.options")}
+                <label className="flex flex-col gap-1 text-xs text-muted">{t("des.options")}
                   <Select compact className="h-8" value={b.options} onChange={(e) => patch(b.id, { options: Number(e.target.value) })}>
                     {[2, 3, 4, 5].map((n) => <option key={n} value={n}>{n} ({"ABCDE".slice(0, n).split("").join(" ")})</option>)}
                   </Select></label>
@@ -249,8 +249,8 @@ function SectionsPanel({ design, onChange, onChangeArrange }: { design: Design; 
         ))}
       </ol>
       <div className="grid grid-cols-2 gap-2">
-        <Button size="sm" variant="secondary" onClick={() => add(false)}><Plus />{t("sec.addMc")}</Button>
-        <Button size="sm" variant="secondary" onClick={() => add(true)}><Plus />{t("sec.addTf")}</Button>
+        <Button size="sm" variant="secondary" className="gap-1 px-1.5 text-xs" onClick={() => add(false)}><Plus />{t("sec.addMc")}</Button>
+        <Button size="sm" variant="secondary" className="gap-1 px-1.5 text-xs" onClick={() => add(true)}><Plus />{t("sec.addTf")}</Button>
       </div>
     </Section>
   );

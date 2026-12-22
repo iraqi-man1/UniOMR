@@ -1,8 +1,11 @@
 import { CheckCircle2, ScanLine, X } from "lucide-react";
+import { useEffect, useState } from "react";
 import { useJob } from "@/lib/job";
 import { useI18n } from "@/lib/i18n";
+import { useNavPrefs } from "@/lib/navprefs";
 import { navigate, useRoute } from "@/lib/router";
 import { cn } from "@/lib/utils";
+import { useTitleBar } from "./WindowControls";
 
 /** Import progress: bytes read from the files (big PDFs), else files done. */
 export function importPct(job: { bytes_done?: number; bytes_total?: number; files_done?: number; files?: number }) {
@@ -10,25 +13,40 @@ export function importPct(job: { bytes_done?: number; bytes_total?: number; file
   return Math.round(((job.files_done ?? 0) / Math.max(1, job.files ?? 1)) * 100);
 }
 
+/** How long the "sheets read" pill stays once a run is over. */
+const DONE_MS = 8000;
+
 /** Grading progress at the top of every page: a thin bar across the window
- *  and a small pill with the percentage. Click it to open the exam. */
+ *  and a small pill with the percentage. Click it to open the exam. The pill
+ *  sits under the navigation (never over its buttons) and leaves by itself
+ *  when the run is over. */
 export function JobBar() {
   const { t } = useI18n();
   const { job, dismiss } = useJob();
   const route = useRoute();
+  const { prefs, focus } = useNavPrefs();
+  const titleBar = useTitleBar();
+  const [gone, setGone] = useState<number>();
+  const over = job && !job.running ? job.id : undefined;
+  useEffect(() => {
+    if (over == null) return;
+    const h = window.setTimeout(() => setGone(over), DONE_MS);
+    return () => window.clearTimeout(h);
+  }, [over]);
   if (!job || (!job.total && job.phase !== "import")) return null;
   const importing = job.phase === "import";
   const pct = importing ? importPct(job) : Math.round(((job.done ?? 0) / Math.max(1, job.total)) * 100);
+  const under = !focus && prefs.position === "top" && prefs.size !== "auto" ? "top-16" : titleBar ? "top-11" : "top-3";
   const onItsPage = route[0] === "scan" && Number(route[1]) === job.exam_id && !route[2];
   const left = !importing && job.running && job.done ? Math.round(((job.elapsed ?? 0) / job.done) * (job.total - job.done)) : null;
   return (
     <>
-      <div className="pointer-events-none fixed inset-x-0 top-0 z-[70] h-[3px] bg-accent/15" aria-hidden>
-        <div className={cn("h-full bg-accent transition-[width] duration-500", !job.running && "bg-success")} style={{ width: `${pct}%` }} />
-        {job.running && <div className="absolute inset-y-0 w-24 animate-[u-splash-bar_1.2s_ease-in-out_infinite] bg-gradient-to-r from-transparent via-white/70 to-transparent" />}
-      </div>
-      {!onItsPage && (
-        <div role="status" className="u-scale-in fixed start-1/2 top-3 z-[70] flex -translate-x-1/2 items-center gap-3 rounded-full border border-border bg-surface/95 py-1.5 pe-2 ps-3 text-[12.5px] shadow-lg backdrop-blur rtl:translate-x-1/2">
+      {job.running && <div className="pointer-events-none fixed inset-x-0 top-0 z-[70] h-[3px] bg-accent/15" aria-hidden>
+        <div className="h-full bg-accent transition-[width] duration-500" style={{ width: `${pct}%` }} />
+        <div className="absolute inset-y-0 w-24 animate-[u-splash-bar_1.2s_ease-in-out_infinite] bg-gradient-to-r from-transparent via-white/70 to-transparent" />
+      </div>}
+      {!onItsPage && (job.running || gone !== job.id) && (
+        <div role="status" className={cn("u-scale-in fixed start-1/2 z-[70] flex -translate-x-1/2 items-center gap-3 rounded-full border border-border bg-surface/95 py-1.5 pe-2 ps-3 text-xs shadow-lg backdrop-blur rtl:translate-x-1/2", under)}>
           <button type="button" onClick={() => navigate(`/scan/${job.exam_id}`)} className="flex items-center gap-2.5">
             {job.running ? (
               <span className="relative flex size-5 items-center justify-center">

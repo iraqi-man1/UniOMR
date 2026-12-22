@@ -112,7 +112,7 @@ export function useWindowFileDrag() {
 export function DropHint({ over, label }: { over: boolean; label: string }) {
   if (!over) return null;
   return (
-    <div className="u-fade pointer-events-none absolute inset-0 z-10 flex items-center justify-center rounded-[inherit] border-2 border-dashed border-accent bg-accent-soft/85 text-[14px] font-semibold text-accent-strong backdrop-blur-[1px]">
+    <div className="u-fade pointer-events-none absolute inset-0 z-10 flex items-center justify-center rounded-[inherit] border-2 border-dashed border-accent bg-accent-soft/85 text-sm font-semibold text-accent-strong backdrop-blur-[1px]">
       {label}
     </div>
   );

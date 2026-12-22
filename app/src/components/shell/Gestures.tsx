@@ -120,26 +120,26 @@ export function ShortcutsPanel() {
   return (
     <Dialog open={open} onClose={() => { setOpen(false); setRecording(null); }} title={<span className="flex items-center gap-2"><Keyboard className="size-5 text-accent" />{t("kb.title")}</span>} className="w-[min(94vw,880px)]"
       footer={<>
-        <span className="me-auto text-[12px] text-muted">{t("sk.altHint")}</span>
+        <span className="me-auto text-xs text-muted">{t("sk.altHint")}</span>
         {anyCustom && <Button variant="ghost" onClick={resetAllBindings}><RotateCcw />{t("sk.resetAll")}</Button>}
       </>}>
       <div className="grid gap-6 md:grid-cols-2">
         {page.length > 0 && (
           <div className="md:col-span-2 rounded-lg border border-accent/30 bg-accent-soft/40 p-3">
-            <div className="mb-2 flex items-center gap-2 text-[12px] font-semibold uppercase tracking-wide text-accent-strong"><Sparkles className="size-3.5" />{t("sk.thisPage")}</div>
+            <div className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-accent-strong"><Sparkles className="size-3.5" />{t("sk.thisPage")}</div>
             <ul className="grid gap-x-6 gap-y-1 md:grid-cols-2">{page.map(row)}</ul>
           </div>
         )}
         <div>
-          <div className="mb-2 text-[12px] font-semibold uppercase tracking-wide text-muted">{t("sk.everywhere")}</div>
+          <div className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted">{t("sk.everywhere")}</div>
           <ul className="flex flex-col gap-1">{global.map(row)}</ul>
         </div>
         {SHORTCUTS.map((g) => (
           <div key={g.group}>
-            <div className="mb-2 text-[12px] font-semibold uppercase tracking-wide text-muted">{t(g.group)}</div>
+            <div className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted">{t(g.group)}</div>
             <ul className="flex flex-col gap-1.5">
               {g.items.map((it) => (
-                <li key={it.label} className="u-fade flex items-center justify-between gap-3 text-[13px]" style={{ animationDelay: `${Math.min(n++, 24) * 22}ms` }}>
+                <li key={it.label} className="u-fade flex items-center justify-between gap-3 text-sm" style={{ animationDelay: `${Math.min(n++, 24) * 22}ms` }}>
                   <span>{t(it.label)}</span>
                   <span dir="ltr" className="flex shrink-0 gap-1">
                     {it.keys.map((k, i) => <Kbd key={i}>{keyName(k)}</Kbd>)}
@@ -155,17 +155,17 @@ export function ShortcutsPanel() {
 }
 
 export function Kbd({ children, className }: { children: React.ReactNode; className?: string }) {
-  return <kbd className={cn("min-w-6 rounded-md border border-border border-b-2 bg-surface-2 px-1.5 py-0.5 text-center text-[11.5px] font-semibold", className)}>{children}</kbd>;
+  return <kbd className={cn("min-w-6 rounded-md border border-border border-b-2 bg-surface-2 px-1.5 py-0.5 text-center text-xs font-semibold", className)}>{children}</kbd>;
 }
 
 export function KeysView({ keys, className }: { keys: string; className?: string }) {
   const { t } = useI18n();
-  if (!keys) return <span className="text-[12px] text-muted">{t("sk.none")}</span>;
+  if (!keys) return <span className="text-xs text-muted">{t("sk.none")}</span>;
   return (
     <span dir="ltr" className="flex shrink-0 items-center gap-1">
       {parts(keys).map((p, i) => (
         <span key={i} className="flex items-center gap-1">
-          {i > 0 && <span className="text-[10.5px] text-muted">{t("sk.then")}</span>}
+          {i > 0 && <span className="text-2xs text-muted">{t("sk.then")}</span>}
           {p.map((k, j) => <Kbd key={j} className={className}>{k}</Kbd>)}
         </span>
       ))}
@@ -205,11 +205,11 @@ function ActionRow({ a, custom, recording, onRecord, delay }: { a: ShortcutActio
   }, [recording, a.id, onRecord]);
   const clash = !recording && keys ? conflicts(a.id, keys, custom) : [];
   return (
-    <li className="u-fade group flex min-h-8 items-center justify-between gap-3 rounded-md px-1.5 text-[13px] hover:bg-surface-2/70" style={{ animationDelay: `${delay}ms` }}>
-      <span className="min-w-0 truncate">{t(a.label)}{clash.length > 0 && <span className="ms-1.5 text-[11px] text-warning">({t("sk.clash", { name: t(clash[0].label) })})</span>}</span>
+    <li className="u-fade group flex min-h-8 items-center justify-between gap-3 rounded-md px-1.5 text-sm hover:bg-surface-2/70" style={{ animationDelay: `${delay}ms` }}>
+      <span className="min-w-0 truncate">{t(a.label)}{clash.length > 0 && <span className="ms-1.5 text-2xs text-warning">({t("sk.clash", { name: t(clash[0].label) })})</span>}</span>
       <span className="flex shrink-0 items-center gap-1.5">
         {recording ? (
-          <span className="u-pop flex items-center gap-1.5 rounded-md border border-accent bg-accent-soft px-2 py-0.5 text-[12px] text-accent-strong">
+          <span className="u-pop flex items-center gap-1.5 rounded-md border border-accent bg-accent-soft px-2 py-0.5 text-xs text-accent-strong">
             <span className="size-1.5 animate-pulse rounded-full bg-accent" />{draft ? <KeysView keys={draft} /> : t("sk.press")}
           </span>
         ) : <KeysView keys={keys} />}
@@ -265,11 +265,11 @@ export function ShortcutReveal() {
       <div className="absolute inset-0 bg-black/10" />
       {badges.map((b, i) => (
         <span key={b.id} className="u-pop absolute -translate-x-1/2 -translate-y-1/2 rounded-lg bg-accent px-1 py-0.5 shadow-lg ring-2 ring-surface" style={{ left: b.x, top: b.y, animationDelay: `${i * 25}ms` }}>
-          <KeysView keys={b.keys} className="min-w-5 border-accent-strong/40 bg-surface px-1 text-[11px] text-fg" />
+          <KeysView keys={b.keys} className="min-w-5 border-accent-strong/40 bg-surface px-1 text-2xs text-fg" />
         </span>
       ))}
       <div className="u-fade-up absolute inset-x-0 bottom-6 flex justify-center">
-        <span className="rounded-full bg-fg/85 px-4 py-1.5 text-[12.5px] text-canvas shadow-xl"><RevealHint /></span>
+        <span className="rounded-full bg-fg/85 px-4 py-1.5 text-xs text-canvas shadow-xl"><RevealHint /></span>
       </div>
     </div>
   );
@@ -292,7 +292,7 @@ export function ZoomIndicator() {
   if (z == null) return null;
   return (
     <div className="pointer-events-none fixed inset-x-0 top-6 z-[160] flex justify-center">
-      <span key={z} className="u-pop tabular rounded-full bg-fg/85 px-4 py-1.5 text-[14px] font-semibold text-canvas shadow-xl" dir="ltr">{Math.round(z * 100)}%</span>
+      <span key={z} className="u-pop tabular rounded-full bg-fg/85 px-4 py-1.5 text-sm font-semibold text-canvas shadow-xl" dir="ltr">{Math.round(z * 100)}%</span>
     </div>
   );
 }

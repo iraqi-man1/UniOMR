@@ -186,7 +186,7 @@ export function useWorkProgress(active: boolean): number | null {
 export function ProgressLine({ value, label }: { value: number | null; label?: string }) {
   if (value == null) return null;
   return (
-    <div className="u-fade flex items-center gap-3 text-[12px]">
+    <div className="u-fade flex items-center gap-3 text-xs">
       <div className="h-2 flex-1 overflow-hidden rounded-full bg-surface-2">
         <div className={cn("h-full rounded-full transition-[width] duration-200", value >= 100 ? "bg-success" : "bg-accent")} style={{ width: `${value}%` }} />
       </div>

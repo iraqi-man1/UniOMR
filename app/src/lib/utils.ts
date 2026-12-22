@@ -1,5 +1,9 @@
 import { clsx, type ClassValue } from "clsx";
-import { twMerge } from "tailwind-merge";
+import { extendTailwindMerge } from "tailwind-merge";
+
+// The app's own smallest text size (see index.css); without this the merger
+// would take "text-2xs" for a colour and drop the real one.
+const twMerge = extendTailwindMerge({ extend: { classGroups: { "font-size": [{ text: ["2xs"] }] } } });
 
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
@@ -25,7 +29,7 @@ export function formatDate(iso: string | null | undefined, lang: string) {
   if (!iso) return "—";
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return iso;
-  return d.toLocaleString(lang === "ar" ? "ar-IQ" : "en-GB", { dateStyle: "medium", timeStyle: "short" });
+  return d.toLocaleString(lang === "ar" ? "ar-IQ-u-nu-latn" : "en-GB", { dateStyle: "medium", timeStyle: "short" });
 }
 
 export function formatBytes(n: number) {

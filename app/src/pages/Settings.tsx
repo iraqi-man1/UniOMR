@@ -9,6 +9,7 @@ import { useI18n, type TKey } from "@/lib/i18n";
 import { ACCENTS, useTheme, ZOOM, type Backdrop, type Density, type NavTone, type ThemeMode } from "@/lib/theme";
 import { useAsync } from "@/lib/useAsync";
 import { RecognitionSettings } from "./Recognition";
+import { useNavPrefs } from "@/lib/navprefs";
 import { NavSettings } from "./NavSettings";
 import { startTour } from "@/components/shell/Tour";
 import { LicenseCard } from "@/components/shell/LicenseGate";
@@ -20,6 +21,7 @@ export function SettingsPage() {
   const confirm = useConfirm();
   const { mode, setMode, accent, setAccent, motion, setMotion, density, setDensity, zoom, setZoom, navTone, setNavTone, backdrop, setBackdrop, perf, setPerf, lite } = useTheme();
   const toast = useToast();
+  const nav = useNavPrefs();
   const info = useAsync(() => api.systemInfo(), []);
   const backups = useAsync(() => api.backup.list(), []);
   const logs = useAsync(() => api.logs(30), []);
@@ -60,7 +62,7 @@ export function SettingsPage() {
               <div role="radiogroup" aria-label={t("set.accent")} className="flex flex-wrap gap-2">
                 {ACCENTS.map((a) => (
                   <button key={a.id} type="button" role="radio" aria-checked={accent === a.id} onClick={() => setAccent(a.id)}
-                    className={cn("flex items-center gap-2 rounded-md border px-3 py-2 text-[13px] transition-colors",
+                    className={cn("flex items-center gap-2 rounded-md border px-3 py-2 text-sm transition-colors",
                       accent === a.id ? "border-fg/60 bg-surface-2 font-semibold" : "border-border hover:bg-surface-2")}>
                     <span className="relative flex size-4 items-center justify-center rounded-full border-2" style={{ borderColor: a.swatch }}>
                       {accent === a.id && <span className="size-2 rounded-full" style={{ background: a.swatch }} />}
@@ -78,17 +80,17 @@ export function SettingsPage() {
             <Field label={t("ui.zoom")} hint={t("ui.zoomHint")}>
               <div className="flex items-center gap-2">
                 <Button size="icon" variant="ghost" aria-label={t("kb.zoomOut")} disabled={zoom <= ZOOM.min} onClick={() => setZoom(Math.round((zoom - ZOOM.step) * 10) / 10)}><Minus /></Button>
-                <span key={zoom} className="u-pop tabular w-14 text-center text-[14px] font-semibold" dir="ltr">{Math.round(zoom * 100)}%</span>
+                <span key={zoom} className="u-pop tabular w-14 text-center text-sm font-semibold" dir="ltr">{Math.round(zoom * 100)}%</span>
                 <Button size="icon" variant="ghost" aria-label={t("kb.zoomIn")} disabled={zoom >= ZOOM.max} onClick={() => setZoom(Math.round((zoom + ZOOM.step) * 10) / 10)}><Plus /></Button>
                 {zoom !== 1 && <Button size="sm" variant="ghost" onClick={() => setZoom(1)}>{t("kb.zoomReset")}</Button>}
               </div>
             </Field>
-            <Field label={t("ui.navTone")}>
+            <Field label={t("ui.navTone")} hint={nav.prefs.position === "bottom" ? t("ui.navTone.dock") : undefined}>
               <div role="radiogroup" className="flex flex-wrap gap-2">
                 {(["dark", "light", "accent"] as NavTone[]).map((v) => (
                   <button key={v} type="button" role="radio" aria-checked={navTone === v} onClick={() => setNavTone(v)}
-                    className={cn("flex items-center gap-2 rounded-md border px-3 py-2 text-[13px] transition-colors", navTone === v ? "border-fg/60 bg-surface-2 font-semibold" : "border-border hover:bg-surface-2")}>
-                    <span className={cn("h-4 w-6 rounded border border-border", v === "dark" ? "bg-[#161b24]" : v === "light" ? "bg-[#f3f4f6]" : "bg-accent")} />
+                    className={cn("flex items-center gap-2 rounded-md border px-3 py-2 text-sm transition-colors", navTone === v ? "border-fg/60 bg-surface-2 font-semibold" : "border-border hover:bg-surface-2")}>
+                    <span className={cn("h-4 w-6 rounded border border-border", v === "dark" ? { green: "bg-[#0f3d2a]", blue: "bg-[#14294f]", orange: "bg-[#47230b]", graphite: "bg-[#22272f]" }[accent] : v === "light" ? "bg-white" : "bg-accent")} />
                     {t(`ui.navTone.${v}` as TKey)}
                   </button>
                 ))}
@@ -98,7 +100,7 @@ export function SettingsPage() {
               <div role="radiogroup" className="grid grid-cols-4 gap-2">
                 {(["none", "paper", "dots", "gradient"] as Backdrop[]).map((v) => (
                   <button key={v} type="button" role="radio" aria-checked={backdrop === v} onClick={() => setBackdrop(v)}
-                    className={cn("flex flex-col items-center gap-1.5 rounded-lg border p-1.5 text-[12px] transition-colors", backdrop === v ? "border-accent ring-2 ring-accent/30" : "border-border hover:bg-surface-2")}>
+                    className={cn("flex flex-col items-center gap-1.5 rounded-lg border p-1.5 text-xs transition-colors", backdrop === v ? "border-accent ring-2 ring-accent/30" : "border-border hover:bg-surface-2")}>
                     <span className={cn("u-backdrop-swatch h-10 w-full rounded-md border border-border bg-canvas", `u-bd-${v}`)} />
                     {t(`ui.backdrop.${v}` as TKey)}
                   </button>
@@ -129,11 +131,12 @@ export function SettingsPage() {
 
         <Card>
           <CardHeader title={t("set.data")} />
-          <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2.5 p-5 text-[13px]">
+          <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2.5 p-5 text-sm">
             {info.data ? (
               <>
-                <dt className="text-muted">{t("set.dataDir")}</dt><dd dir="ltr" className="break-all text-start text-[12px]">{info.data.data_dir}</dd>
-                <dt className="text-muted">{t("set.database")}</dt><dd dir="ltr" className="break-all text-start text-[12px]">{info.data.database}</dd>
+                <dt className="text-muted">UniOMR</dt><dd dir="ltr" className="text-start"><span className="tabular">v{__APP_VERSION__}</span> · Designed by Eng. Ali Ahmed Ali</dd>
+                <dt className="text-muted">{t("set.dataDir")}</dt><dd dir="ltr" className="break-all text-start text-xs">{info.data.data_dir}</dd>
+                <dt className="text-muted">{t("set.database")}</dt><dd dir="ltr" className="break-all text-start text-xs">{info.data.database}</dd>
                 <dt className="text-muted">{t("set.engine")}</dt><dd className="tabular">{info.data.engine_version}</dd>
                 <dt className="text-muted">{t("set.schema")}</dt><dd className="tabular">{info.data.schema_version}</dd>
               </>
@@ -159,10 +162,10 @@ export function SettingsPage() {
           {backups.data?.length ? (
             <ul className="divide-y divide-border">
               {backups.data.map((b) => (
-                <li key={b.path} className="flex items-center justify-between gap-3 px-5 py-2.5 text-[13px]">
+                <li key={b.path} className="flex items-center justify-between gap-3 px-5 py-2.5 text-sm">
                   <div className="min-w-0">
-                    <div dir="ltr" className="truncate text-start text-[12px]">{b.name}</div>
-                    <div className="text-[11.5px] text-muted">{formatDate(b.created, lang)} · {formatBytes(b.bytes)}</div>
+                    <div dir="ltr" className="truncate text-start text-xs">{b.name}</div>
+                    <div className="text-xs text-muted">{formatDate(b.created, lang)} · {formatBytes(b.bytes)}</div>
                   </div>
                   <Button size="sm" variant="danger" disabled={busy} onClick={async () => { if (await confirm({ message: t("set.restoreConfirm"), danger: true, ok: t("set.restore") })) void run(() => api.backup.restore(b.path), t("set.restored")); }}>
                     <RotateCcw />{t("set.restore")}
@@ -170,7 +173,7 @@ export function SettingsPage() {
                 </li>
               ))}
             </ul>
-          ) : <p className="px-5 py-6 text-[13px] text-muted">{t("set.noBackups")}</p>}
+          ) : <p className="px-5 py-6 text-sm text-muted">{t("set.noBackups")}</p>}
           {isTauri() && (
             <div className="border-t border-border px-5 py-3">
               <Button size="sm" variant="ghost" disabled={busy} onClick={async () => {
@@ -186,14 +189,14 @@ export function SettingsPage() {
           {logs.data?.length ? (
             <ul className="max-h-80 divide-y divide-border overflow-y-auto">
               {logs.data.map((l) => (
-                <li key={l.id} className="flex items-start gap-3 px-5 py-2 text-[12.5px]">
+                <li key={l.id} className="flex items-start gap-3 px-5 py-2 text-xs">
                   <Badge tone={l.level === "error" ? "danger" : l.level === "warning" ? "warning" : "neutral"}>{l.source}</Badge>
                   <span className="flex-1">{l.message}</span>
-                  <span className="shrink-0 text-[11px] text-muted">{formatDate(l.ts, lang)}</span>
+                  <span className="shrink-0 text-2xs text-muted">{formatDate(l.ts, lang)}</span>
                 </li>
               ))}
             </ul>
-          ) : <p className="px-5 py-6 text-[13px] text-muted">{t("set.noLog")}</p>}
+          ) : <p className="px-5 py-6 text-sm text-muted">{t("set.noLog")}</p>}
         </Card>
         <RecognitionSettings />
       </div>
@@ -213,7 +216,7 @@ function SoundField() {
         options={[{ value: "off", label: t("ux.sound.off") }, { value: "soft", label: t("ux.sound.soft") }, { value: "full", label: t("ux.sound.full") }]} />
       {level !== "off" && (
         <div className="mt-2 flex items-center gap-2">
-          <span className="text-[12px] text-muted">{t("ux.sound.vol")}</span>
+          <span className="text-xs text-muted">{t("ux.sound.vol")}</span>
           <input type="range" min={0} max={1} step={0.05} value={vol} className="flex-1 max-w-[200px]"
             onChange={(e) => { const v = Number(e.target.value); setVol(v); setSoundVolume(v); }}
             onPointerUp={() => play("nav")} />

@@ -22,6 +22,7 @@ import traceback
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlsplit
 
 from ..paths import DataDirs
 from ..services.app import METHODS, ServiceError, Services
@@ -148,16 +149,27 @@ def default_web_dir() -> Path | None:
 def serve_http(dispatcher: Dispatcher, host: str, port: int, web_dir: Path | None = None) -> None:
     if host not in ("127.0.0.1", "localhost", "::1"):
         raise SystemExit("The HTTP server only binds to localhost (this computer)")
-    allowed = ("http://localhost", "http://127.0.0.1")
+    local = ("localhost", "127.0.0.1", "::1")
+
+    def is_local(url: str) -> bool:
+        """The host itself, not a prefix: "localhost.example.com" is another site."""
+        try:
+            u = urlsplit(url)
+            return u.scheme == "http" and u.hostname in local and "@" not in u.netloc
+        except ValueError:
+            return False
 
     class Handler(BaseHTTPRequestHandler):
         def _origin_ok(self) -> bool:
+            # The Host check stops a web page whose name was re-pointed at this
+            # computer (DNS rebinding) from reading the students' data.
+            host = self.headers.get("Host")
             origin = self.headers.get("Origin")
-            return origin is None or origin.startswith(allowed)
+            return (host is None or is_local(f"http://{host}")) and (origin is None or is_local(origin))
 
         def _cors(self) -> None:
             origin = self.headers.get("Origin")
-            if origin and origin.startswith(allowed):
+            if origin and is_local(origin):
                 self.send_header("Access-Control-Allow-Origin", origin)
                 self.send_header("Access-Control-Allow-Headers", "Content-Type")
                 self.send_header("Access-Control-Allow-Methods", "POST, OPTIONS")
@@ -174,7 +186,7 @@ def serve_http(dispatcher: Dispatcher, host: str, port: int, web_dir: Path | Non
                 return
             rel = self.path.split("?", 1)[0].split("#", 1)[0].lstrip("/") or "index.html"
             target = (web_dir / rel).resolve()
-            if not str(target).startswith(str(web_dir.resolve())) or not target.is_file():
+            if not target.is_relative_to(web_dir.resolve()) or not target.is_file():
                 target = web_dir / "index.html"
             body = target.read_bytes()
             self.send_response(200)

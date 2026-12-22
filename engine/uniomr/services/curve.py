@@ -68,7 +68,7 @@ def curve_pct(raw: float, curve: dict | None, highest: float | None, pass_pct: f
 def _stats(p: list[float], pass_pct: float) -> dict:
     hist = [0] * 10
     for x in p:
-        hist[min(9, int(x // 10))] += 1
+        hist[max(0, min(9, int(x // 10)))] += 1
     return {
         "mean": round(statistics.fmean(p), 2) if p else None,
         "median": round(statistics.median(p), 2) if p else None,
