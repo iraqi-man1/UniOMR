@@ -98,6 +98,11 @@ def _page_count_file(path: Path, ext: str) -> int:
     return _page_count(path.read_bytes(), ext)
 
 
+def _asks_student(layout: dict) -> bool:
+    """Does the sheet have a student-ID grid at all?"""
+    return any(f["kind"] == "student_id" for f in layout["id_fields"])
+
+
 def recognize(source_file: str, page_index: int, layout: dict, params: dict) -> dict:
     """Pure recognition step (no database): safe to run in a worker process."""
     try:
@@ -559,12 +564,14 @@ class ScanningMixin:
                 c.execute("UPDATE scanned_papers SET status = 'approved', reviewed_at = ? WHERE id = ?", (utcnow(), paper["id"]))
         # Re-evaluate duplicate-student flags with the confirmed student.
         p2 = self.db.one("SELECT * FROM scanned_papers WHERE id = ?", (paper["id"],))
-        flags = [f for f in json.loads(p2["flags_json"] or "[]") if f not in ("duplicate_student", "student_unknown", "student_id_unreadable",
-                                                                            "student_not_enrolled", "version_missing")]
+        settled = {"duplicate_student", "student_unknown", "version_missing"}
+        if student_number is not None or approve:  # only a decision about the student settles these
+            settled |= {"student_id_unreadable", "student_not_enrolled"}
+        flags = [f for f in json.loads(p2["flags_json"] or "[]") if f not in settled]
         if len(group_ids(exam)) > 1 and not p2["exam_version"]:
             flags.append("version_missing")
         flags += [f for f in self._duplicate_flags(p2["id"], exam["id"], None, p2["student_id"])]
-        if not p2["student_id"]:
+        if not p2["student_id"] and _asks_student(layout) and "student_id_unreadable" not in flags:
             flags.append("student_unknown")
         self.db.execute("UPDATE scanned_papers SET flags_json = ? WHERE id = ?", (json.dumps(sorted(set(flags))), p2["id"]))
         self.grade_paper(paper["id"])  # type: ignore[attr-defined]
@@ -828,6 +835,7 @@ class GridMixin:
         """Approve papers that have no unresolved answers and an identified
         student. Returns which were approved and why others were skipped."""
         exam = self._exam_row(exam_id)  # type: ignore[attr-defined]
+        asks_student = _asks_student(self._exam_layout(exam))  # type: ignore[attr-defined]
         rows = self.db.all("SELECT id, student_id, status, exam_version FROM scanned_papers WHERE exam_id = ? AND status = 'needs_review'", (exam["id"],))
         if paper_ids is not None:
             wanted = {int(i) for i in paper_ids}
@@ -840,7 +848,7 @@ class GridMixin:
                 skipped.append({"id": r["id"], "reason": "unresolved"})
             elif "check_alignment" in pflags:
                 skipped.append({"id": r["id"], "reason": "check_alignment"})
-            elif not r["student_id"]:
+            elif asks_student and not r["student_id"]:
                 skipped.append({"id": r["id"], "reason": "no_student"})
             elif len(group_ids(exam)) > 1 and not r["exam_version"]:
                 skipped.append({"id": r["id"], "reason": "no_version"})

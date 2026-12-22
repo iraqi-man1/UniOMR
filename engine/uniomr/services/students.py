@@ -22,6 +22,8 @@ HEADER_ALIASES = {
 }
 FIELDS = ("student_number", "full_name", "department", "stage", "section")
 ID_RE = re.compile(r"^[0-9]{1,14}$")
+# Arabic (٠-٩) and Persian (۰-۹) digits, as typed or exported by Arabic Excel files.
+DIGITS = str.maketrans("٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹", "01234567890123456789")
 
 
 def _norm_header(h: Any) -> str:
@@ -66,7 +68,10 @@ def read_table(data: bytes, filename: str) -> list[list[str]]:
                 break
             except UnicodeDecodeError:
                 continue
-        dialect = csv.Sniffer().sniff(text[:4096], delimiters=",;\t") if text.strip() else csv.excel
+        try:
+            dialect = csv.Sniffer().sniff(text[:4096], delimiters=",;\t") if text.strip() else csv.excel
+        except csv.Error:  # a single column has no delimiter to find
+            dialect = csv.excel
         return [[c.strip() for c in row] for row in csv.reader(io.StringIO(text), dialect)]
     raise ServiceError("invalid_file", "Use an Excel (.xlsx) or CSV file")
 
@@ -109,6 +114,7 @@ class StudentsMixin:
 
     def students_save(self, student: dict) -> dict:
         rec = {f: clean_str(student.get(f), 200) for f in FIELDS}
+        rec["student_number"] = rec["student_number"].translate(DIGITS)
         errors = validate_student(rec)
         sid = student.get("id")
         dup = self.db.scalar("SELECT id FROM students WHERE student_number = ? AND id IS NOT ?", (rec["student_number"], sid))
@@ -173,6 +179,7 @@ class StudentsMixin:
             rec = {f: clean_str(row[i] if i < len(row) else "", 200) for f, i in mapping.items()}
             for f in FIELDS:
                 rec.setdefault(f, "")
+            rec["student_number"] = rec["student_number"].translate(DIGITS)
             errs = validate_student(rec)
             if rec["student_number"] in seen:
                 errs["student_number"] = f"Duplicate of row {seen[rec['student_number']]} in this file"
@@ -194,6 +201,9 @@ class StudentsMixin:
         if mode != "commit":
             return summary
         now = utcnow()
+        # Only what the file has: a list of numbers and names must not empty the
+        # departments and stages stored before.
+        cols = [f for f in FIELDS if f in mapping and f != "student_number"]
         with self.db.transaction() as c:
             for r in records:
                 vals = [r[f] for f in FIELDS]
@@ -201,8 +211,8 @@ class StudentsMixin:
                     c.execute("INSERT INTO students(student_number, full_name, department, stage, section, created_at, updated_at) VALUES (?,?,?,?,?,?,?)",
                               (*vals, now, now))
                 elif r["_status"] == "update":
-                    c.execute("UPDATE students SET full_name=?, department=?, stage=?, section=?, updated_at=? WHERE student_number=?",
-                              (*vals[1:], now, vals[0]))
+                    c.execute(f"UPDATE students SET {', '.join(f'{f}=?' for f in cols)}, updated_at=? WHERE student_number=?",
+                              (*[r[f] for f in cols], now, r["student_number"]))
             if enrol_exam_id:
                 for r in records:
                     c.execute("INSERT OR IGNORE INTO exam_students(exam_id, student_id) SELECT ?, id FROM students WHERE student_number = ?",

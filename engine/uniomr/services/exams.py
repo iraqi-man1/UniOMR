@@ -383,14 +383,18 @@ class ExamsMixin:
         return {**self.exams_get(row["id"]), "added": n}
 
     def exams_clear_students(self, id: int) -> dict:
-        """Remove this exam's (temporary) student list. Students no other exam
-        uses and no sheet refers to are deleted; graded sheets keep their names."""
+        """Remove this exam's (temporary) student list. Of those students, the ones
+        no other exam uses and no sheet refers to are deleted; graded sheets keep
+        their names. Students who were never on this list are not touched."""
         row = self._exam_row(id)
         with self.db.transaction() as c:
+            listed = [r[0] for r in c.execute("SELECT student_id FROM exam_students WHERE exam_id = ?", (row["id"],))]
             n = c.execute("DELETE FROM exam_students WHERE exam_id = ?", (row["id"],)).rowcount
-            gone = c.execute("""DELETE FROM students WHERE id NOT IN (SELECT student_id FROM exam_students)
-                                AND id NOT IN (SELECT student_id FROM scanned_papers WHERE student_id IS NOT NULL)
-                                AND id NOT IN (SELECT student_id FROM results WHERE student_id IS NOT NULL)""").rowcount
+            gone = sum(c.execute("""DELETE FROM students WHERE id = ?
+                                    AND id NOT IN (SELECT student_id FROM exam_students)
+                                    AND id NOT IN (SELECT student_id FROM scanned_papers WHERE student_id IS NOT NULL)
+                                    AND id NOT IN (SELECT student_id FROM results WHERE student_id IS NOT NULL)""", (s,)).rowcount
+                       for s in listed)
         return {**self.exams_get(row["id"]), "removed": n, "deleted": gone}
 
     def exams_unenrol(self, id: int, student_ids: list[int]) -> dict:
