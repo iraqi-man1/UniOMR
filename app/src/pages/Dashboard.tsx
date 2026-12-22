@@ -1,5 +1,5 @@
-import { FileImage, ArrowUpRight, Sparkles, Loader2, CheckCircle2, Check, Minus, Move, Plus, Building2, ClipboardList, FileStack, LayoutTemplate, PenTool, Percent, Printer, ScanLine, Users } from "lucide-react";
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { FileImage, FileText, ArrowUpRight, Sparkles, Loader2, CheckCircle2, Check, Minus, Move, Plus, Building2, ClipboardList, FileStack, PenTool, ScanLine } from "lucide-react";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { useArrangeDrag, useExitArrange, useFlip, useLongPress } from "@/lib/arrange";
 import { Badge } from "@/components/ui/misc";
 import { cn } from "@/lib/utils";
@@ -8,26 +8,18 @@ import { useJob } from "@/lib/job";
 import { useToast } from "@/components/ui/toast";
 import { ErrorPanel } from "@/components/shell/EngineError";
 import { Button } from "@/components/ui/button";
-import { Card, CardHeader, EmptyState, PageHeader } from "@/components/ui/misc";
+import { Card, CardHeader, EmptyState, PageHeader, StatBar, StatCell } from "@/components/ui/misc";
+import { ExamSteps } from "@/components/ExamSteps";
+import { examStage } from "@/lib/examstage";
 import { api } from "@/lib/engine";
 import { useI18n } from "@/lib/i18n";
 import { navigate } from "@/lib/router";
 import { useAsync } from "@/lib/useAsync";
-import { CountUp, PageSkeleton } from "@/components/ui/motion";
+import { PageSkeleton, Skeleton } from "@/components/ui/motion";
 import { formatDate } from "@/lib/utils";
 
-function Stat({ icon, label, value, note }: { icon: ReactNode; label: string; value: ReactNode; note?: string }) {
-  return (
-    <Card className="u-lift flex flex-col gap-3 p-4">
-      <div className="flex items-center justify-between text-muted">
-        <span className="text-[13px]">{label}</span>
-        <span className="[&_svg]:size-4">{icon}</span>
-      </div>
-      <CountUp value={value} className="text-[26px] font-semibold leading-none tracking-tight text-fg" />
-      {note && <div className="text-[11.5px] text-muted">{note}</div>}
-    </Card>
-  );
-}
+// In the exams page's own chunk: loaded on the first click, not at start-up.
+const NewExamDialog = lazy(() => import("./Exams").then((m) => ({ default: m.NewExamDialog })));
 
 /** One click: an example exam with a student list, the answer key and 24
  *  filled-in sheets, imported like real scans. */
@@ -69,10 +61,12 @@ function DemoCard() {
   );
 }
 
-const CARD_ORDER = ["stats", "templates", "quick", "scans", "review"] as const;
+const CARD_ORDER = ["exams", "stats", "quick", "review", "templates", "scans"] as const;
+/** The order every version up to 0.27 saved by itself: not a choice of the user. */
+const OLD_ORDER = "stats,templates,quick,scans,review";
 type CardKey = (typeof CARD_ORDER)[number];
-const WIDE: CardKey[] = ["stats"];
-const CARD_TITLE: Record<CardKey, TKey> = { stats: "dash.card.stats", templates: "dash.recentTemplates", quick: "dash.quick", scans: "dash.card.scans", review: "dash.card.review" };
+const WIDE: CardKey[] = ["exams", "stats"];
+const CARD_TITLE: Record<CardKey, TKey> = { exams: "dash.yourExams", stats: "dash.card.stats", templates: "dash.recentTemplates", quick: "dash.quick", scans: "dash.card.scans", review: "dash.card.review" };
 
 /** The dashboard's cards. Press and hold one to arrange: cards jiggle, drag
  *  one onto another to swap places, the small button hides it; hidden cards
@@ -83,7 +77,8 @@ function DashboardCards({ cards }: { cards: Record<CardKey, ReactNode> }) {
     try {
       const s = JSON.parse(localStorage.getItem("uniomr.dash") || "{}");
       const order = (s.order ?? []).filter((k: CardKey) => CARD_ORDER.includes(k));
-      return { order: [...order, ...CARD_ORDER.filter((k) => !order.includes(k))], hidden: s.hidden ?? [] };
+      if (order.join() === OLD_ORDER) return { order: [...CARD_ORDER], hidden: s.hidden ?? [] };
+      return { order: [...(order.includes("exams") ? [] : ["exams" as const]), ...order, ...CARD_ORDER.filter((k) => k !== "exams" && !order.includes(k))], hidden: s.hidden ?? [] };
     } catch {
       return { order: [...CARD_ORDER], hidden: [] };
     }
@@ -118,7 +113,7 @@ function DashboardCards({ cards }: { cards: Record<CardKey, ReactNode> }) {
           <Button size="sm" variant="primary" onClick={() => setEditing(false)}><Check />{t("nav.done")}</Button>
         </div>
       )}
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div className="grid gap-5 lg:grid-cols-2">
         {visible.map((k, i) => (
           <div key={k} data-flip={k} data-arrange={`dash:${k}`}
             onPointerDown={(e) => {
@@ -135,7 +130,7 @@ function DashboardCards({ cards }: { cards: Record<CardKey, ReactNode> }) {
                 <Minus className="size-3.5" strokeWidth={3} />
               </button>
             )}
-            <div className={cn(editing && "pointer-events-none select-none")}>{cards[k]}</div>
+            <div className={cn("h-full", editing && "pointer-events-none select-none")}>{cards[k]}</div>
           </div>
         ))}
       </div>
@@ -144,16 +139,55 @@ function DashboardCards({ cards }: { cards: Record<CardKey, ReactNode> }) {
   );
 }
 
+/** The newest exams, each with where it stands and the one thing to do next. */
+function ExamsCard({ onNew, hasTemplates }: { onNew: () => void; hasTemplates: boolean }) {
+  const { t } = useI18n();
+  const { data } = useAsync(() => api.exams.list(), []);
+  const open = (data ?? []).filter((e) => e.status !== "closed");
+  const recent = [...open].sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, 5);
+  return (
+    <Card className="h-full">
+      <CardHeader title={t("dash.yourExams")} description={recent.length ? t("dash.yourExamsHint") : undefined}
+        actions={open.length > recent.length ? <Button size="sm" variant="ghost" onClick={() => navigate("/exams")}>{t("dash.allExams")}<ArrowUpRight className="rtl:-scale-x-100" /></Button> : undefined} />
+      {!data ? <div className="space-y-4 p-5">{[0, 1].map((i) => <Skeleton key={i} className="h-10" />)}</div> : !recent.length ? (
+        <EmptyState icon={<ClipboardList />} title={t("dash.noExams")} steps={[t("es.ex.1"), t("es.ex.2"), t("es.ex.3")]}
+          action={hasTemplates ? <Button variant="primary" onClick={onNew}><Plus />{t("dash.newExam")}</Button>
+            : <Button variant="primary" onClick={() => navigate("/templates?new")}><PenTool />{t("dash.newTemplate")}</Button>} />
+      ) : (
+        <ul className="divide-y divide-border">
+          {recent.map((e) => {
+            const s = examStage(e);
+            return (
+              <li key={e.id} className="flex flex-wrap items-center gap-x-6 gap-y-3 px-5 py-3.5">
+                <a href={`#/exams/${e.id}`} className="group min-w-[180px] flex-1">
+                  <span className="block truncate text-[14px] font-semibold group-hover:text-accent-strong"><bdi>{e.name}</bdi></span>
+                  <span className="mt-0.5 block truncate text-[12px] text-muted">
+                    {t("ex.nQuestions", { n: e.question_count })}{e.papers ? ` · ${t("grid.papersN", { n: e.papers })}` : ""}{e.average_percentage != null && <> · {t("ex.avg")} <bdi dir="ltr" className="tabular">{e.average_percentage}%</bdi></>}
+                  </span>
+                </a>
+                <ExamSteps steps={s.steps} />
+                <Button size="sm" className="min-w-32" variant={s.next.finished ? "secondary" : "primary"} onClick={() => navigate(s.next.to)}>{t(s.next.label, { n: s.next.n ?? 0 })}</Button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </Card>
+  );
+}
+
 export function DashboardPage() {
   const { t, lang } = useI18n();
   const { data, error, loading, reload } = useAsync(() => api.dashboard(), []);
   const demo = useDemo();
+  const [creating, setCreating] = useState(false);
   if (error) return <ErrorPanel error={error} onRetry={reload} />;
   if (loading || !data) return <PageSkeleton stats={6} rows={5} />;
 
   return (
     <>
-      <PageHeader title={t("dash.title")} subtitle={t("dash.subtitle")} />
+      <PageHeader title={t("dash.title")} subtitle={t("dash.subtitle")} actions={<Button onClick={() => setCreating(true)}><Plus />{t("dash.newExam")}</Button>} />
+      {creating && <Suspense fallback={null}><NewExamDialog onClose={() => setCreating(false)} /></Suspense>}
       {data.exams === 0 && <DemoCard />}
       {!data.profile_complete && (
         <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-warning/25 bg-warning-soft px-4 py-3 text-[13.5px] text-fg">
@@ -162,16 +196,16 @@ export function DashboardPage() {
         </div>
       )}
       <DashboardCards cards={{
+        exams: <ExamsCard onNew={() => setCreating(true)} hasTemplates={data.templates > 0} />,
         stats: (
-          <div className="u-stagger grid grid-cols-2 gap-3 lg:grid-cols-3 xl:grid-cols-6">
-            <Stat icon={<LayoutTemplate />} label={t("dash.templates")} value={data.templates} />
-            <Stat icon={<Printer />} label={t("dash.printed")} value={data.sheets_printed} />
-            <Stat icon={<ClipboardList />} label={t("dash.exams")} value={data.exams} />
-            <Stat icon={<Users />} label={t("dash.students")} value={data.students} />
-            <Stat icon={<ScanLine />} label={t("dash.scanned")} value={data.scanned_papers} />
-            <Stat icon={<Percent />} label={t("dash.average")} value={data.average_percentage == null ? "—" : `${data.average_percentage}%`}
-              note={data.average_percentage == null ? t("dash.averageNone") : undefined} />
-          </div>
+          <StatBar>
+            <StatCell label={t("dash.exams")} value={data.exams} href="#/exams" />
+            <StatCell label={t("dash.scanned")} value={data.scanned_papers} href="#/scan" />
+            <StatCell label={t("dash.average")} value={data.average_percentage == null ? "—" : `${data.average_percentage}%`} title={data.average_percentage == null ? t("dash.averageNone") : undefined} href="#/results" />
+            <StatCell label={t("dash.students")} value={data.students} href="#/students" />
+            <StatCell label={t("dash.templates")} value={data.templates} href="#/templates" />
+            <StatCell label={t("dash.printed")} value={data.sheets_printed} href="#/templates" />
+          </StatBar>
         ),
         templates: (
           <Card className="h-full">
@@ -195,23 +229,13 @@ export function DashboardPage() {
         quick: (
           <Card className="h-full">
             <CardHeader title={t("dash.quick")} />
-            <div className="grid gap-2 p-4 sm:grid-cols-2">
-              <Button variant="primary" className="h-11 justify-start" onClick={() => navigate("/templates?new")}><PenTool />{t("dash.newTemplate")}</Button>
-              <Button className="h-11 justify-start" onClick={() => navigate("/templates?import")}><FileImage />{t("imp.button")}</Button>
-              <Button className="h-11 justify-start" onClick={() => navigate("/profile")}><Building2 />{t("dash.editProfile")}</Button>
-              <Button className="h-11 justify-start" onClick={() => navigate("/exams")}><ClipboardList />{t("dash.newExam")}</Button>
+            <div className="grid gap-2 p-4 sm:grid-cols-2 [&_svg]:text-accent">
               <Button className="h-11 justify-start" onClick={() => navigate("/scan")}><ScanLine />{t("dash.scanPapers")}</Button>
+              <Button className="h-11 justify-start" onClick={() => navigate("/templates?new")}><PenTool />{t("dash.newTemplate")}</Button>
+              <Button className="h-11 justify-start" onClick={() => navigate("/templates?import")}><FileImage />{t("imp.button")}</Button>
+              <Button className="h-11 justify-start" onClick={() => navigate("/reports")}><FileText />{t("nav.reports")}</Button>
+              <Button className="h-11 justify-start" onClick={() => navigate("/profile")}><Building2 />{t("dash.editProfile")}</Button>
               <Button className="h-11 justify-start" disabled={demo.busy} onClick={() => void demo.run()}>{demo.busy ? <Loader2 className="animate-spin" /> : <Sparkles />}{t("demo.button")}</Button>
-            </div>
-            <div className="border-t border-border px-5 py-3">
-              <div className="mb-1.5 text-[13px] font-medium">{t("dash.recentExams")}</div>
-              {data.recent_exams.length ? (
-                <ul className="divide-y divide-border">
-                  {data.recent_exams.map((e) => (
-                    <li key={e.id}><a href={`#/exams/${e.id}`} className="flex justify-between gap-3 py-1.5 text-[13px] hover:text-accent-strong"><span dir="auto">{e.name}</span><span className="text-xs text-muted">{e.exam_date ?? formatDate(e.created_at, lang)}</span></a></li>
-                  ))}
-                </ul>
-              ) : <p className="text-[12.5px] text-muted">{t("dash.noExams")}</p>}
             </div>
           </Card>
         ),
@@ -225,7 +249,7 @@ export function DashboardPage() {
                     <a href={p.status === "needs_review" || p.status === "processed" ? `#/scan/${p.exam_id}/review/${p.id}` : `#/scan/${p.exam_id}`}
                       className="flex items-center gap-3 px-5 py-2.5 text-[13px] hover:bg-surface-2">
                       <span className={cn("size-2 shrink-0 rounded-full", p.status === "processed" ? "bg-success" : p.status === "needs_review" ? "bg-warning" : p.status === "failed" ? "bg-danger" : "bg-muted")} />
-                      <span className="min-w-0 flex-1 truncate" dir="auto">{p.full_name ?? p.student_number ?? p.original_name ?? `#${p.id}`}</span>
+                      <span className="min-w-0 flex-1 truncate"><bdi>{p.full_name ?? p.student_number ?? p.original_name ?? `#${p.id}`}</bdi></span>
                       <span className="max-w-[45%] truncate text-xs text-muted" dir="auto">{p.exam_name}</span>
                     </a>
                   </li>
@@ -244,7 +268,7 @@ export function DashboardPage() {
                 {data.review_queue.map((e) => (
                   <li key={e.id}>
                     <a href={`#/scan/${e.id}`} className="flex items-center gap-3 px-5 py-2.5 text-[13px] hover:bg-surface-2">
-                      <span className="min-w-0 flex-1 truncate font-medium" dir="auto">{e.name}</span>
+                      <span className="min-w-0 flex-1 truncate font-medium"><bdi>{e.name}</bdi></span>
                       {e.review > 0 && <Badge tone="warning">{t("dash.toReview", { n: e.review })}</Badge>}
                       {e.failed > 0 && <Badge tone="danger">{t("dash.failedN", { n: e.failed })}</Badge>}
                     </a>

@@ -25,7 +25,7 @@ export function formatDate(iso: string | null | undefined, lang: string) {
   if (!iso) return "—";
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return iso;
-  return d.toLocaleString(lang === "ar" ? "ar-IQ" : "en-GB", { dateStyle: "medium", timeStyle: "short" });
+  return d.toLocaleString(lang === "ar" ? "ar-IQ-u-nu-latn" : "en-GB", { dateStyle: "medium", timeStyle: "short" });
 }
 
 export function formatBytes(n: number) {

@@ -1,6 +1,7 @@
 import { AlertTriangle, Info, X } from "lucide-react";
 import { createContext, useCallback, useContext, useRef, useState, type ReactNode } from "react";
 import { play } from "@/lib/sound";
+import { useI18n } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
 type Tone = "success" | "error" | "info";
@@ -10,6 +11,7 @@ type Push = (tone: Tone, text: string, opts?: { action?: Action; duration?: numb
 const Ctx = createContext<Push>(() => 0);
 
 export function ToastProvider({ children }: { children: ReactNode }) {
+  const { t: tr } = useI18n();
   const [toasts, setToasts] = useState<Toast[]>([]);
   const timers = useRef(new Map<number, ReturnType<typeof setTimeout>>());
   const expire = useRef(new Map<number, () => void>());
@@ -47,7 +49,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
               <button type="button" className="u-press -my-1 rounded-md px-2 py-1 text-[12.5px] font-semibold text-accent-strong hover:bg-accent-soft"
                 onClick={() => { expire.current.delete(t.id); t.action!.run(); close(t.id); }}>{t.action.label}</button>
             )}
-            <button type="button" aria-label="Close" className="-m-1 rounded p-1 text-muted hover:bg-surface-2 hover:text-fg" onClick={() => close(t.id)}><X className="size-3.5" /></button>
+            <button type="button" aria-label={tr("common.close")} className="-m-1 rounded p-1 text-muted hover:bg-surface-2 hover:text-fg" onClick={() => close(t.id)}><X className="size-3.5" /></button>
             {/* Time left */}
             <span className="absolute inset-x-0 bottom-0 h-[2px] origin-left rtl:origin-right bg-accent/40" style={{ animation: `u-grow-x ${t.ms}ms linear reverse both` }} />
           </div>

@@ -67,18 +67,20 @@ export function CurveDialog({ examId, current, onClose, onApplied }: { examId: n
       <div className="grid gap-5 lg:grid-cols-[300px_1fr]">
         <div className="space-y-2">
           {(["add", "top", "sqrt", "pass_floor"] as Kind[]).map((k) => (
-            <button key={k} type="button" onClick={() => { setKind(k); setV(DEFAULT_V[k]); }}
-              className={cn("w-full rounded-lg border p-3 text-start transition-colors", kind === k ? "border-accent bg-accent-soft/60" : "border-border hover:bg-surface-2")}>
-              <div className="text-[13.5px] font-semibold">{t(`cv.kind.${k}` as TKey)}</div>
-              <div className="mt-0.5 text-[12px] text-muted">{t(`cv.kindHint.${k}` as TKey)}</div>
+            <div key={k} className={cn("rounded-lg border transition-colors", kind === k ? "border-accent bg-accent-soft/60" : "border-border hover:bg-surface-2")}>
+              <button type="button" aria-pressed={kind === k} onClick={() => { if (kind !== k) { setKind(k); setV(DEFAULT_V[k]); } }} className="w-full rounded-lg p-3 text-start">
+                <span className="block text-[13.5px] font-semibold">{t(`cv.kind.${k}` as TKey)}</span>
+                <span className="mt-0.5 block text-[12px] text-muted">{t(`cv.kindHint.${k}` as TKey)}</span>
+              </button>
               {kind === k && k !== "sqrt" && (
-                <div className="mt-3 flex items-center gap-3" onClick={(e) => e.stopPropagation()}>
+                <div className="flex items-center gap-3 px-3 pb-3">
                   <input type="range" min={k === "top" ? 50 : 0} max={k === "top" ? 100 : 30} step={k === "top" ? 1 : 0.5} value={v}
                     onChange={(e) => setV(Number(e.target.value))} className="flex-1 accent-[var(--accent)]" aria-label={t(k === "add" ? "cv.value" : k === "top" ? "cv.target" : "cv.within")} />
-                  <Input className="w-20 tabular" type="number" value={v} onChange={(e) => setV(Number(e.target.value) || 0)} />
+                  <Input className="w-20 tabular" type="number" min={k === "top" ? 1 : 0} max={k === "top" ? 100 : 50}
+                    value={v} onChange={(e) => setV(Math.max(0, Math.min(k === "top" ? 100 : 50, Number(e.target.value) || 0)))} />
                 </div>
               )}
-            </button>
+            </div>
           ))}
         </div>
         <div className="min-w-0 space-y-4">
@@ -229,7 +231,7 @@ export function BoxPlotCard({ s }: { s: ResultSummary }) {
         <div dir="ltr" className="relative mt-1 h-4 text-[10.5px] text-muted">
           {[0, 25, 50, 75, 100].map((v) => <span key={v} className="absolute -translate-x-1/2" style={{ left: `${v}%` }}>{v}</span>)}
         </div>
-        <div className="mt-3 grid grid-cols-5 gap-2 text-center text-[12px]">
+        <div dir="ltr" className="mt-3 grid grid-cols-5 gap-2 text-center text-[12px]">
           {([["rs.min", b.min], ["rs.q1", b.q1], ["rs.median", b.median], ["rs.q3", b.q3], ["rs.max", b.max]] as const).map(([k, v]) => (
             <div key={k} className="rounded-md bg-surface-2 py-1.5"><div className="text-muted">{t(k)}</div><div className="tabular font-semibold">{v}%</div></div>
           ))}

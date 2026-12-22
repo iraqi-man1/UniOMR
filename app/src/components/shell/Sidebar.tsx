@@ -71,7 +71,7 @@ function useBadges() {
 function Badge({ n, mini }: { n: number; mini?: boolean }) {
   if (!n) return null;
   return (
-    <span key={n} className={cn("u-badge-pulse tabular inline-flex min-w-[18px] items-center justify-center rounded-full bg-warning px-1.5 text-[10.5px] font-bold leading-[18px] text-black",
+    <span key={n} className={cn("u-badge-pulse tabular inline-flex min-w-[18px] items-center justify-center rounded-full bg-amber-400 px-1.5 text-[10.5px] font-bold leading-[18px] text-black",
       mini && "absolute -top-1 end-0.5 min-w-[16px] px-1 text-[9.5px] leading-4")}>{n > 99 ? "99+" : n}</span>
   );
 }
@@ -83,8 +83,11 @@ function usePinned() {
   useEffect(() => {
     if (!prefs.pinLast || !lastExam) return setName(null);
     let alive = true;
-    api.exams.list().then((xs) => alive && setName(xs.find((e) => e.id === lastExam)?.name ?? null)).catch(() => {});
-    return () => { alive = false; };
+    // Again on every page change: the exam may have been renamed or deleted.
+    const read = () => api.exams.list().then((xs) => alive && setName(xs.find((e) => e.id === lastExam)?.name ?? null)).catch(() => {});
+    void read();
+    window.addEventListener("hashchange", read);
+    return () => { alive = false; window.removeEventListener("hashchange", read); };
   }, [prefs.pinLast, lastExam]);
   return lastExam && name ? { id: lastExam, name } : null;
 }
@@ -456,7 +459,7 @@ function TopBar({ active }: { active: string }) {
     void document.fonts?.ready.then(place);
     window.addEventListener("resize", place);
     return () => { window.clearTimeout(tm); ro.disconnect(); window.removeEventListener("resize", place); };
-  }, [active, mini, groups, pinned?.id, level]);
+  }, [active, mini, groups, pinned?.id, pinned?.name, level, badges?.review]); // a badge makes its item wider
   const link = (key: string, href: string, label: string, Icon: ComponentType<{ className?: string }>, isActive: boolean, badge = 0, pin = false, group = "", i = 0) => {
     const small = iconsOnly(isActive, group);
     return (

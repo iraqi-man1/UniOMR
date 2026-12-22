@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { arMore, enMore } from "./i18n-more";
+import { arabicCounts } from "./arcount";
 import { storageGet, storageSet } from "./utils";
 
 export type Lang = "ar" | "en";
@@ -590,8 +591,9 @@ export function I18nProvider({ children }: { children: ReactNode }) {
   const t = useCallback(
     (key: TKey, vars?: Record<string, string | number>) => {
       let s: string = dicts[lang][key] ?? en[key] ?? key;
-      if (vars) for (const [k, v] of Object.entries(vars)) s = s.replace(`{${k}}`, String(v));
-      return s;
+      if (!vars) return s;
+      for (const [k, v] of Object.entries(vars)) s = s.split(`{${k}}`).join(String(v));
+      return lang === "ar" ? arabicCounts(s) : s;
     },
     [lang],
   );

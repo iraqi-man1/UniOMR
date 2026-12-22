@@ -36,6 +36,18 @@ export function ExamTabs({ route }: { route: string[] }) {
     return () => { alive = false; };
   }, [id, onExamPage, tabs]);
 
+  // Tabs outlive the exams they show: drop deleted ones, follow renames.
+  useEffect(() => {
+    if (!onExamPage) return;
+    let alive = true;
+    api.exams.list().then((xs) => {
+      if (!alive) return;
+      const names = new Map(xs.map((e) => [e.id, e.name]));
+      setTabs((cur) => (cur.every((x) => names.get(x.id) === x.name) ? cur : cur.filter((x) => names.has(x.id)).map((x) => ({ id: x.id, name: names.get(x.id)! }))));
+    }).catch(() => {});
+    return () => { alive = false; };
+  }, [onExamPage]);
+
   const ref = useRef<HTMLDivElement>(null);
   const [drag, setDrag] = useState<number | null>(null);
   useFlip(ref, drag == null ? null : String(drag), tabs.map((x) => x.id).join());
@@ -52,15 +64,13 @@ export function ExamTabs({ route }: { route: string[] }) {
     setClosing(x.id);
     window.setTimeout(() => {
       setClosing(null);
-      setTabs((cur) => {
-        const i = cur.findIndex((y) => y.id === x.id);
-        const next = cur.filter((y) => y.id !== x.id);
-        if (x.id === id) {
-          const n = next[Math.min(i, next.length - 1)];
-          navigate(n ? `/${page}/${n.id}` : `/${page}`);
-        }
-        return next;
-      });
+      const i = tabs.findIndex((y) => y.id === x.id);
+      const next = tabs.filter((y) => y.id !== x.id);
+      setTabs((cur) => cur.filter((y) => y.id !== x.id));
+      if (x.id === id) {
+        const n = next[Math.min(i, next.length - 1)];
+        navigate(n ? `/${page}/${n.id}` : `/${page}`);
+      }
     }, 220);
   };
   return (

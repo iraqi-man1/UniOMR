@@ -10,7 +10,7 @@ export function Card({ className, ref, ...p }: HTMLAttributes<HTMLDivElement> & 
 
 export function CardHeader({ title, description, actions, className }: { title: ReactNode; description?: ReactNode; actions?: ReactNode; className?: string }) {
   return (
-    <div className={cn("flex items-start justify-between gap-4 border-b border-border px-5 py-4", className)}>
+    <div className={cn("flex min-h-[54px] justify-between gap-4 border-b border-border px-5 py-3", description ? "items-start" : "items-center", className)}>
       <div className="min-w-0">
         <h2 className="text-[14.5px] font-semibold text-fg">{title}</h2>
         {description && <p className="mt-0.5 text-[13px] text-muted">{description}</p>}
@@ -18,6 +18,21 @@ export function CardHeader({ title, description, actions, className }: { title: 
       {actions && <div className="flex shrink-0 items-center gap-2">{actions}</div>}
     </div>
   );
+}
+
+/** Key figures in one bar, divided by hairlines. Cells share the width and wrap. */
+export function StatBar({ children, className }: { children: ReactNode; className?: string }) {
+  return <div className={cn("flex flex-wrap gap-px overflow-hidden rounded-lg border border-border bg-border", className)}>{children}</div>;
+}
+
+/** One figure of a StatBar. With `href` it opens the page behind the figure. */
+export function StatCell({ label, value, href, tone, className, ...rest }: { label: ReactNode; value: ReactNode; href?: string; tone?: "warning" } & Omit<HTMLAttributes<HTMLElement>, "children">) {
+  const cls = cn("min-w-0 flex-1 basis-[132px] bg-surface px-4 py-3 text-start", href && "transition-colors hover:bg-surface-2 focus-visible:-outline-offset-2", className);
+  const body = <>
+    <div className="truncate text-[12px] text-muted">{label}</div>
+    <div className={cn("tabular mt-0.5 text-[20px] font-semibold leading-7", tone === "warning" && "text-warning")}>{value}</div>
+  </>;
+  return href ? <a href={href} className={cls} {...rest}>{body}</a> : <div className={cls} {...rest}>{body}</div>;
 }
 
 export function Badge({ tone = "neutral", className, children }: { tone?: "neutral" | "accent" | "danger" | "warning" | "success"; className?: string; children: ReactNode }) {
@@ -133,12 +148,12 @@ export function Spinner({ className }: { className?: string }) {
 
 export function PageHeader({ title, subtitle, actions }: { title: ReactNode; subtitle?: ReactNode; actions?: ReactNode }) {
   return (
-    <div className="mb-6 flex flex-wrap items-end justify-between gap-4 border-b border-border pb-5">
-      <div>
+    <div className="mb-5 flex flex-wrap items-center justify-between gap-x-6 gap-y-3 border-b border-border pb-4">
+      <div className="min-w-0">
         <h1 className="font-display text-[22px] font-bold leading-snug text-fg">{title}</h1>
-        {subtitle && <p className="mt-1.5 max-w-3xl text-[13.5px] text-muted">{subtitle}</p>}
+        {subtitle && <p className="mt-1 max-w-3xl text-[13.5px] text-muted">{subtitle}</p>}
       </div>
-      {actions && <div className="flex items-center gap-2">{actions}</div>}
+      {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
     </div>
   );
 }

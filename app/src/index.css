@@ -159,6 +159,17 @@ body {
   * { scrollbar-width: thin; scrollbar-color: var(--scroll-thumb) transparent; }
 }
 
+/* An Arabic name in the English interface (and the reverse) reads in its own
+   direction but stays under its column's heading. */
+@layer base {
+  :root[dir="ltr"] td[dir="auto"] { text-align: left; }
+  :root[dir="rtl"] td[dir="auto"] { text-align: right; }
+}
+
+/* A box with dir="auto" and nothing typed counts as left-to-right, which
+   scrambled the order of Arabic placeholders. Empty boxes follow the page. */
+[dir="rtl"] :is(input, textarea)[dir="auto"]:placeholder-shown { direction: rtl; }
+
 /* ---------------------------------------------------------------- range */
 input[type="range"] {
   -webkit-appearance: none; appearance: none; height: 18px; background: transparent; cursor: pointer;

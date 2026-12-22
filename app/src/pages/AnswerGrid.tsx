@@ -8,6 +8,7 @@ import { Badge, Card, Segmented, Spinner, Switch } from "@/components/ui/misc";
 import { useToast } from "@/components/ui/toast";
 import { api, fileToBase64, isTauri, pickOpenPaths } from "@/lib/engine";
 import { useI18n, type TKey } from "@/lib/i18n";
+import { engineText } from "@/lib/enginetext";
 import { navigate } from "@/lib/router";
 import type { AnswerGridData, CellKind, GridCell, GridRow, KeyRead, OmrParams } from "@/lib/types";
 import { cn, storageGet, storageSet } from "@/lib/utils";
@@ -31,7 +32,7 @@ export const KIND_STYLE: Record<CellKind | "noid", string> = {
   noid: "bg-violet-500/20 text-fg ring-1 ring-inset ring-violet-500/50",
 };
 
-type Sel = { row: number; col: number } | { row: number; col: "id" } | null;
+type Sel = { row: number; col: number | "id" } | null;
 
 export function AnswerGrid({ examId, refreshKey, onChanged }: { examId: number; refreshKey: number; onChanged: () => void }) {
   const { t } = useI18n();
@@ -56,7 +57,10 @@ export function AnswerGrid({ examId, refreshKey, onChanged }: { examId: number; 
       toast("error", (e as Error).message);
     }
   };
-  const [sel, setSel] = useState<Sel>(null);
+  // The selected cell belongs to a sheet, not to a line: with "problems only"
+  // on, a solved sheet leaves the list and every line below it moves up, so a
+  // remembered line number would silently point at another student.
+  const [picked, setPicked] = useState<{ id: number; col: number | "id" } | null>(null);
   const [idDraft, setIdDraft] = useState("");
   const [busy, setBusy] = useState(false);
   const gridRef = useRef<HTMLDivElement>(null);
@@ -105,7 +109,11 @@ export function AnswerGrid({ examId, refreshKey, onChanged }: { examId: number; 
   }, [load, refreshKey]);
 
   const hasProblem = (r: GridRow) => r.status === "needs_review" || r.status === "failed" || !!r.id_problem || r.cells.some((c) => c.k === "multiple" || c.k === "unclear");
-  const rows = useMemo(() => (data ? (onlyProblems ? data.rows.filter(hasProblem) : data.rows) : []), [data, onlyProblems]);
+  // The sheet being edited stays in the list until you move on from it.
+  const rows = useMemo(() => (data ? (onlyProblems ? data.rows.filter((r) => r.id === picked?.id || hasProblem(r)) : data.rows) : []), [data, onlyProblems, picked?.id]);
+  const selIndex = picked ? rows.findIndex((r) => r.id === picked.id) : -1;
+  const sel: Sel = picked && selIndex >= 0 ? { row: selIndex, col: picked.col } : null;
+  const setSel = (s: Sel) => setPicked(s && rows[s.row] ? { id: rows[s.row].id, col: s.col } : null);
   const counts = useMemo(() => {
     const c = { multiple: 0, unclear: 0, blank: 0, edited: 0, noid: 0 };
     for (const r of data?.rows ?? []) {
@@ -232,10 +240,14 @@ export function AnswerGrid({ examId, refreshKey, onChanged }: { examId: number; 
       e.preventDefault();
       const cur = selCell?.v ?? "";
       const next = e.shiftKey ? [...new Set([...cur, letter])].sort().join("") : letter;
-      void saveCell(selRow, sel.col, next).then(() => !e.shiftKey && move(0, 1));
+      // Move on at once: the next letter typed belongs to the next question,
+      // even when this one is still being saved.
+      void saveCell(selRow, sel.col, next);
+      if (!e.shiftKey) move(0, 1);
     } else if (e.key === "Backspace" || e.key === "Delete" || e.key === " " || e.key === "0" || e.key === "-") {
       e.preventDefault();
-      void saveCell(selRow, sel.col, "").then(() => move(0, 1));
+      void saveCell(selRow, sel.col, "");
+      move(0, 1);
     }
   };
 
@@ -278,16 +290,18 @@ export function AnswerGrid({ examId, refreshKey, onChanged }: { examId: number; 
         {([["multiple", "grid.legend.multiple", counts.multiple], ["unclear", "grid.legend.unclear", counts.unclear], ["noid", "grid.legend.noid", counts.noid],
           ["blank", "grid.legend.blank", counts.blank], ["edited", "grid.legend.edited", counts.edited]] as const).map(([k, label, n]) => (
           <span key={k} className="flex items-center gap-1.5 rounded-full border border-border px-2.5 py-1">
-            <span className={cn("inline-block size-3.5 rounded-md", KIND_STYLE[k])} />{t(label as TKey)} <b className="tabular">{n}</b>
+            <span className={cn("inline-block size-3.5 rounded-md", KIND_STYLE[k], k === "blank" && "ring-1 ring-inset ring-border-strong")} />{t(label as TKey)} <b className="tabular">{n}</b>
           </span>
         ))}
         <span className="flex-1" />
+        <Button onClick={() => nextProblem(1)} title="Enter"><ArrowDownToLine />{t("grid.nextProblem")} <kbd className="rounded border border-border px-1 text-[10.5px] text-muted">Enter</kbd></Button>
+        <Button variant="primary" disabled={busy} onClick={() => approveAll()}><CheckCheck />{t("grid.approveReady")}</Button>
+      </div>
+      <div className="flex flex-wrap items-center gap-x-6 gap-y-1 border-b border-border px-3 py-1.5">
         <Switch label={t("grid.onlyProblems")} checked={onlyProblems} onChange={setOnlyProblems} />
         <Switch label={t("grid.showCorrect")} checked={showCorrect} onChange={setShowCorrect} />
         <Switch label={t("grid.stopAll")} checked={stopAll} onChange={setStopAll} />
         {omr && <Switch label={t("grid.unclearSwitch")} checked={omr.unclear_policy === "wrong"} onChange={(v) => void setUnclear(v)} />}
-        <Button onClick={() => nextProblem(1)} title="Enter"><ArrowDownToLine />{t("grid.nextProblem")} <kbd className="rounded border border-border px-1 text-[10.5px] text-muted">Enter</kbd></Button>
-        <Button variant="primary" disabled={busy} onClick={() => approveAll()}><CheckCheck />{t("grid.approveReady")}</Button>
       </div>
 
       {/* Editing bar: the student's own sheet zoomed to the selected cell, and
@@ -394,7 +408,7 @@ const GridRowView = memo(function GridRowView({ r, ri, selCol, multiV, showCorre
           <button type="button" data-cell={`${ri}:id`} onClick={() => h.selId(ri)}
             className={cn("min-w-0 flex-1 rounded-lg px-2 py-0.5 text-start", r.id_problem ? KIND_STYLE.noid : "hover:bg-surface-2")}
             title={r.id_problem ? t(`flag.${r.id_problem}` as TKey) : undefined}>
-            <div className="truncate font-medium leading-5" dir="auto">{r.full_name ?? (r.id_problem ? t(`flag.${r.id_problem}` as TKey) : "—")}</div>
+            <div className="truncate font-medium leading-5"><bdi>{r.full_name ?? (r.id_problem ? t(`flag.${r.id_problem}` as TKey) : "—")}</bdi></div>
             <div className="tabular text-[11px] leading-4 text-muted"><span dir="ltr">{r.student_number ?? r.student_number_read ?? "—"}</span></div>
           </button>
           {r.status === "needs_review" && (
@@ -417,7 +431,7 @@ const GridRowView = memo(function GridRowView({ r, ri, selCol, multiV, showCorre
         </td>
       )}
       {r.status === "failed" ? (
-        <td colSpan={questions.length} className="border-b border-border px-3 text-[12px] text-danger">{r.error_message}</td>
+        <td colSpan={questions.length} className="border-b border-border px-3 text-[12px] text-danger">{engineText(r.error_message ?? "")}</td>
       ) : <>{c0 > 0 && <td aria-hidden className="border-b border-border p-0" />}{r.cells.slice(c0, c1).map((c, k) => {
         const ci = c0 + k;
         const q = questions[ci];

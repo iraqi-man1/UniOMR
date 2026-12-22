@@ -13,6 +13,7 @@ import { useToast } from "@/components/ui/toast";
 import { NewTemplateDialog } from "@/pages/Templates";
 import { api, call } from "@/lib/engine";
 import { useHistory } from "@/lib/history";
+import { useFlushOnLeave } from "@/lib/guard";
 import { useI18n, type TKey } from "@/lib/i18n";
 import type { Block, Design, Issue, Layout, SelfTestResult, Template } from "@/lib/types";
 import { useAsync } from "@/lib/useAsync";
@@ -113,6 +114,8 @@ function DesignerLoaded({ tpl, toast }: { tpl: Template; toast: ReturnType<typeo
   useEffect(() => {
     if (selected) setTab("block");
   }, [selected]);
+  const designRef = useRef(design);
+  designRef.current = design;
   const savedDesign = useRef<Design>(tpl.design as Design);
 
   // ---------------------------------------------------------------- preview
@@ -145,7 +148,7 @@ function DesignerLoaded({ tpl, toast }: { tpl: Template; toast: ReturnType<typeo
       try {
         await api.templates.update(tpl.id, { design });
         savedDesign.current = design;
-        setSave("saved");
+        if (designRef.current === design) setSave("saved"); // else: a newer edit is waiting for its turn
       } catch (e) {
         setSave("failed");
         toast("error", e instanceof Error ? e.message : String(e));
@@ -153,6 +156,12 @@ function DesignerLoaded({ tpl, toast }: { tpl: Template; toast: ReturnType<typeo
     }, 900);
     return () => clearTimeout(h);
   }, [design, tpl.id, toast]);
+  // Leaving within the second before the autosave: save now, don't drop the edit.
+  useFlushOnLeave(() => {
+    if (designRef.current === savedDesign.current) return;
+    savedDesign.current = designRef.current;
+    void api.templates.update(tpl.id, { design: designRef.current }).catch((e) => toast("error", (e as Error).message));
+  }, save === "dirty" || save === "saving" || save === "failed");
 
   const saveName = async () => {
     if (!name.trim() || name === tpl.name) return setName(name.trim() || tpl.name);
@@ -202,8 +211,6 @@ function DesignerLoaded({ tpl, toast }: { tpl: Template; toast: ReturnType<typeo
   };
   // Toggles run one after another, each on the latest design, so quick
   // successive clicks never overwrite each other.
-  const designRef = useRef(design);
-  designRef.current = design;
   const queue = useRef<Promise<void>>(Promise.resolve());
   const toggle = (element: string, on: boolean) => {
     queue.current = queue.current.then(async () => {
@@ -388,9 +395,10 @@ function DesignerLoaded({ tpl, toast }: { tpl: Template; toast: ReturnType<typeo
           onChange={(e) => setName(e.target.value)}
           onBlur={saveName}
           onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()}
-          className="me-2 h-8 w-72 rounded-md border border-transparent bg-transparent px-2 text-[15px] font-semibold hover:border-border focus:border-accent focus:outline-none"
+          className="me-2 h-8 w-60 rounded-md border border-transparent bg-transparent px-2 text-[15px] font-semibold hover:border-border focus:border-accent focus:outline-none"
         />
         <SaveIndicator state={save} />
+        {save === "failed" && <Button size="sm" variant="ghost" onClick={() => hist.set((d) => ({ ...d }))}>{t("common.retry")}</Button>}
         <div className="mx-2 h-5 w-px bg-border" />
         <Button size="icon" variant="ghost" title={`${t("des.undo")} (Ctrl+Z)`} aria-label={t("des.undo")} disabled={!hist.canUndo} onClick={hist.undo}><Undo2 className="rtl:-scale-x-100" /></Button>
         <Button size="icon" variant="ghost" title={`${t("des.redo")} (Ctrl+Y)`} aria-label={t("des.redo")} disabled={!hist.canRedo} onClick={hist.redo}><Redo2 className="rtl:-scale-x-100" /></Button>
@@ -429,11 +437,12 @@ function DesignerLoaded({ tpl, toast }: { tpl: Template; toast: ReturnType<typeo
         <div className="mx-1 h-5 w-px bg-border" />
         <Segmented value={design.language} onChange={(v) => hist.set({ ...design, language: v })}
           options={[{ value: "ar", label: "عربي" }, { value: "en", label: "EN" }, { value: "bilingual", label: t("sd.bilingual") }]} />
-        <span className="flex-1" />
+        <div className="ms-auto flex items-center gap-1">
         <Button size="sm" variant="ghost" onClick={() => setGuideOpen(true)}><BookOpen />{t("guide.button")}</Button>
         <Button size="sm" variant="ghost" onClick={() => setFilledOpen(true)}><Eye />{t("fp.button")}</Button>
         <Button size="sm" variant="ghost" onClick={runCheck} disabled={errors > 0}><ShieldCheck />{t("des.check")}</Button>
-        <Button size="sm" variant="primary" onClick={() => setExportOpen(true)} disabled={errors > 0 || save === "saving" || save === "dirty"} title={errors ? t("des.fixErrors") : undefined}><FileDown />{t("des.export")}</Button>
+        <Button size="sm" variant="primary" onClick={() => setExportOpen(true)} disabled={errors > 0 || save !== "saved"} title={errors ? t("des.fixErrors") : undefined}><FileDown />{t("des.export")}</Button>
+        </div>
       </div>
 
       {/* ------------------------------------------------ body: settings | page preview */}

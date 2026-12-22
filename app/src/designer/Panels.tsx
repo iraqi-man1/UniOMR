@@ -1,4 +1,4 @@
-import { AlertCircle, AlertTriangle, CheckCircle2, Trash2 } from "lucide-react";
+import { ChevronDown, AlertCircle, AlertTriangle, CheckCircle2, Trash2 } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Input, NumberInput, Select, Textarea } from "@/components/ui/input";
@@ -15,7 +15,7 @@ export function Section({ title, children, defaultOpen = true }: { title: ReactN
     <section className="border-b border-border">
       <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} className="flex w-full items-center justify-between px-4 py-2.5 text-[12px] font-semibold uppercase tracking-wider text-muted hover:text-fg">
         {title}
-        <span className={cn("text-[10px] transition-transform", open ? "rotate-0" : "-rotate-90 rtl:rotate-90")}>▼</span>
+        <ChevronDown aria-hidden className={cn("size-4 transition-transform", !open && "-rotate-90 rtl:rotate-90")} />
       </button>
       {open && <div className="flex flex-col gap-3 px-4 pb-4">{children}</div>}
     </section>

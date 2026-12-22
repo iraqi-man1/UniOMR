@@ -1,4 +1,4 @@
-import { FileSpreadsheet, Pencil, Plus, Trash2, Upload, Users } from "lucide-react";
+import { FileSpreadsheet, Pencil, Plus, Search, Trash2, Upload, Users } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ErrorPanel } from "@/components/shell/EngineError";
 import { Button } from "@/components/ui/button";
@@ -6,6 +6,7 @@ import { Dialog } from "@/components/ui/dialog";
 import { Input, Select } from "@/components/ui/input";
 import { Badge, Card, EmptyState, Field, PageHeader, Spinner, Switch } from "@/components/ui/misc";
 import { TableSkeleton } from "@/components/ui/motion";
+import { VirtualRows } from "@/components/ui/virtual";
 import { useToast } from "@/components/ui/toast";
 import { useConfirm } from "@/components/ui/confirm";
 import { Checkbox } from "@/components/ui/check";
@@ -38,10 +39,15 @@ export function StudentsPage() {
   const facets = useAsync(() => api.students.facets(), []);
   const [editing, setEditing] = useState<Partial<Student> | null>(null);
   const [importing, setImporting] = useState(false);
-  const [selected, setSelected] = useState<Set<number>>(new Set());
+  const [picked, setSelected] = useState<Set<number>>(new Set());
+  const scrollRef = useRef<HTMLDivElement>(null);
 
   if (list.error) return <ErrorPanel error={list.error} onRetry={list.reload} />;
   const rows = list.data ?? [];
+  // Only students on the screen's list can be acted on: ones hidden by a search
+  // made after ticking them must not be deleted unseen.
+  const selected = new Set(rows.filter((r) => picked.has(r.id)).map((r) => r.id));
+  const filtered = !!(q.search || q.dept);
   const reload = () => {
     void list.reload();
     void facets.reload();
@@ -68,7 +74,7 @@ export function StudentsPage() {
             {facets.data?.departments.map((d) => <option key={d} value={d}>{d}</option>)}
           </Select>
           <span className="flex-1" />
-          <span className="text-[12.5px] text-muted">{t("st.count", { n: facets.data?.total ?? 0 })}</span>
+          <span className="text-[12.5px] text-muted">{t("st.count", { n: filtered ? `${rows.length} / ${facets.data?.total ?? 0}` : facets.data?.total ?? 0 })}</span>
           {selected.size > 0 && (
             <Button size="sm" variant="danger" onClick={async () => {
               if (!(await confirm({ message: t("st.deleteConfirm", { n: selected.size }), danger: true, ok: t("common.delete") }))) return;
@@ -76,22 +82,24 @@ export function StudentsPage() {
             }}><Trash2 />{t("common.delete")} ({selected.size})</Button>
           )}
         </div>
-        {list.loading && !list.data ? <TableSkeleton rows={8} cols={5} /> : rows.length === 0 ? (
+        {list.loading && !list.data ? <TableSkeleton rows={8} cols={5} /> : rows.length === 0 && filtered ? (
+          <EmptyState icon={<Search />} title={t("st.noMatch")} body={t("st.noMatchHint")} action={<Button onClick={() => { setSearch(""); setDept(""); }}>{t("st.clearSearch")}</Button>} />
+        ) : rows.length === 0 ? (
           <EmptyState icon={<Users />} title={t("st.empty")} body={t("st.emptyHint")} tip={t("es.st.tip")} action={<Button variant="primary" onClick={() => setImporting(true)}><Upload />{t("st.import")}</Button>} />
         ) : (
-          <div className="max-h-[calc(100vh-260px)] overflow-auto">
+          <div ref={scrollRef} className="max-h-[calc(100vh-260px)] overflow-auto">
             <table className="w-full text-[13px]">
-              <thead className="sticky top-0 bg-surface-2 text-start text-[12px] text-muted">
+              <thead className="sticky top-0 z-10 bg-surface-2 text-start text-[12px] text-muted">
                 <tr>
                   <th className="w-10 px-3 py-2"><Checkbox aria-label="all" checked={rows.length > 0 && selected.size === rows.length} indeterminate={selected.size > 0 && selected.size < rows.length} onChange={(v) => setSelected(v ? new Set(rows.map((r) => r.id)) : new Set())} /></th>
                   {FIELDS.map((f) => <th key={f} className="px-3 py-2 text-start font-medium">{t(LABEL[f])}</th>)}
                   <th className="w-12" />
                 </tr>
               </thead>
-              <tbody className="u-stagger divide-y divide-border">
-                {rows.map((s) => (
+              <tbody className="divide-y divide-border">
+                <VirtualRows items={rows} scrollRef={scrollRef} colSpan={7}>{(s) => (
                   <tr key={s.id} className="hover:bg-surface-2/60">
-                    <td className="px-3 py-2"><Checkbox aria-label={s.full_name} checked={selected.has(s.id)} onChange={(v) => { const n = new Set(selected); if (v) n.add(s.id); else n.delete(s.id); setSelected(n); }} /></td>
+                    <td className="px-3 py-2"><Checkbox aria-label={s.full_name} checked={selected.has(s.id)} onChange={(v) => { const n = new Set(picked); if (v) n.add(s.id); else n.delete(s.id); setSelected(n); }} /></td>
                     <td className="tabular px-3 py-2">{s.student_number}</td>
                     <td className="px-3 py-2 font-medium" dir="auto">{s.full_name}</td>
                     <td className="px-3 py-2" dir="auto">{s.department}</td>
@@ -99,7 +107,7 @@ export function StudentsPage() {
                     <td className="px-3 py-2" dir="auto">{s.section}</td>
                     <td className="px-2"><Button size="icon" variant="ghost" aria-label={t("st.edit")} onClick={() => setEditing(s)}><Pencil /></Button></td>
                   </tr>
-                ))}
+                )}</VirtualRows>
               </tbody>
             </table>
           </div>
@@ -113,6 +121,7 @@ export function StudentsPage() {
 
 function StudentDialog({ student, onClose, onSaved }: { student: Partial<Student>; onClose: () => void; onSaved: () => void }) {
   const { t } = useI18n();
+  const toast = useToast();
   const [form, setForm] = useState<Partial<Student>>(student);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
@@ -124,6 +133,7 @@ function StudentDialog({ student, onClose, onSaved }: { student: Partial<Student
       onClose();
     } catch (e) {
       if (e instanceof EngineError && e.data) setErrors(e.data as Record<string, string>);
+      else toast("error", (e as Error).message);
     } finally {
       setBusy(false);
     }

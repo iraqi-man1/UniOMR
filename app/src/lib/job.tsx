@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { api } from "./engine";
+import { engineText } from "./enginetext";
 import { useI18n } from "./i18n";
 import { useToast } from "@/components/ui/toast";
 import { notifyDone, primeNotifications } from "./notify";
@@ -34,11 +35,18 @@ export function JobProvider({ children }: { children: ReactNode }) {
     notifyDone(t("job.notifyTitle", { name: job.exam_name ?? "" }), t("job.readDone", { n: job.done }));
   }, [job?.running, job?.id]);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const told = useRef<number | null>(null);
+  const known = useRef(false);
   const poll = useCallback(async () => {
     clearTimeout(timer.current);
     try {
       const s = await api.scan.jobStatus();
-      setJob(s.total || s.running ? s : null);
+      // A run that ended before this window opened is old news: no bar, no messages.
+      if (!known.current && !s.running && s.id) { told.current = s.id; setDismissed(s.id); }
+      known.current = true;
+      // A run with nothing to read (every file a duplicate or unreadable) still
+      // has an outcome to report.
+      setJob(s.total || s.running || s.imported || s.error ? s : null);
       if (s.running) timer.current = setTimeout(poll, 700);
     } catch {
       timer.current = setTimeout(poll, 2000);
@@ -59,14 +67,22 @@ export function JobProvider({ children }: { children: ReactNode }) {
     timer.current = setTimeout(poll, 300);
   }, [poll]);
   const toast = useToast();
-  const told = useRef<number | null>(null);
   useEffect(() => {
     if (!job?.imported || told.current === job.id) return;
     told.current = job.id ?? null;
     const im = job.imported;
-    toast(im.added ? "success" : "info", `${t("sc.imported", { n: im.added })}${im.duplicates ? ` · ${t("sc.dupSkipped", { n: im.duplicates })}` : ""}`);
-    for (const e of im.errors) toast("error", `${e.file}: ${e.error}`);
+    const parts = [im.added ? t("sc.imported", { n: im.added }) : "", im.duplicates ? t("sc.dupSkipped", { n: im.duplicates }) : ""].filter(Boolean);
+    if (parts.length) toast(im.added ? "success" : "info", parts.join(" · "));
+    // The first few files that failed, then how many more: a folder of wrong
+    // files must not bury the screen in messages.
+    for (const e of im.errors.slice(0, 3)) toast("error", `${e.file.split(/[\\/]/).pop()}: ${engineText(e.error)}`);
+    if (im.errors.length > 3) toast("error", t("sc.moreErrors", { n: im.errors.length - 3 }));
   }, [job?.imported, job?.id]);
+  // The run itself stopped (disk full, damaged file…): say so.
+  useEffect(() => {
+    if (job?.running || !job?.error || job.id === dismissed) return;
+    toast("error", t("job.stopped", { e: engineText(job.error) }));
+  }, [job?.error, job?.running]);
   const cancel = useCallback(() => { void api.scan.jobCancel().then(setJob); }, []);
   const dismiss = useCallback(() => setDismissed(job?.id ?? null), [job]);
   const shown = job && job.id !== dismissed ? job : null;

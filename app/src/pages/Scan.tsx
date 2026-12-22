@@ -24,6 +24,7 @@ import { SelectionBar } from "@/components/ui/selectionbar";
 import { useNavPrefs } from "@/lib/navprefs";
 import { api, fileToBase64, isTauri, pickOpenPaths } from "@/lib/engine";
 import { useI18n, type TKey } from "@/lib/i18n";
+import { engineText } from "@/lib/enginetext";
 import { navigate } from "@/lib/router";
 import type { Exam, IdSuggestion, Learned, PaperDetail, PaperRow } from "@/lib/types";
 import { useAsync } from "@/lib/useAsync";
@@ -40,7 +41,8 @@ export function ExamPicker({ value, base }: { value?: number; base: string }) {
   const { t } = useI18n();
   const { data } = useAsync(() => api.exams.list(), []);
   useEffect(() => {
-    if (!value && data?.length) navigate(`/${base}/${data[0].id}`);
+    // No exam chosen, or a link to one that was deleted: open the newest.
+    if (data?.length && !data.some((e) => e.id === value)) navigate(`/${base}/${data[0].id}`);
   }, [value, data, base]);
   return (
     <Select aria-label={t("sc.pickExam")} className="w-72" value={value ?? ""} onChange={(e) => navigate(`/${base}/${e.target.value}`)}>
@@ -67,7 +69,7 @@ export function ScanPage({ examId, reviewId }: { examId?: number; reviewId?: num
         {(exams.data?.length ?? 0) > 1 && <Button onClick={() => navigate(`/scan/dual${examId ? `/${examId}` : ""}`)}><Columns2 />{t("dual.button")}</Button>}
         <ExamPicker value={examId} base="scan" />
       </>} />
-      {examId ? <ScanBoard key={examId} examId={examId} /> : <Spinner />}
+      {examId ? <ScanBoard key={examId} examId={examId} /> : <PageSkeleton header={false} stats={0} />}
     </>
   );
 }
@@ -88,7 +90,7 @@ function ScanBoard({ examId }: { examId: number }) {
     (xd.key_by === "shift" || ((!xd.key_by || xd.key_by === "version") && !(xd.sheet_versions?.length)));
   useEffect(() => { if (xd && !xd.version_letters.includes(shift)) setShift(xd.version_letters[0]); }, [xd?.version_letters?.join()]);
   const fileRef = useRef<HTMLInputElement>(null);
-  const [selected, setSelected] = useState<Set<number>>(new Set());
+  const [picked, setSelected] = useState<Set<number>>(new Set());
   const [view, setView] = useState<"grid" | "list">("grid");
   const [gridTick, setGridTick] = useState(0);
   const [phone, setPhone] = useState(false);
@@ -165,14 +167,15 @@ function ScanBoard({ examId }: { examId: number }) {
 
   if (papers.error) return <ErrorPanel error={papers.error} onRetry={papers.reload} />;
   const shown = filter ? rows.filter((r) => r.status === filter) : rows;
+  // Sheets hidden by the status filter are never deleted or re-read unseen.
+  const selected = new Set(shown.filter((r) => picked.has(r.id)).map((r) => r.id));
   const pending = rows.filter((r) => r.status === "pending").map((r) => r.id);
   const failed = rows.filter((r) => r.status === "failed").map((r) => r.id);
 
   return (
     <>
-      <div className="mb-4 grid gap-4 lg:grid-cols-2 2xl:grid-cols-3">
+      <div className="mb-4 grid gap-4 lg:grid-cols-2 xl:grid-cols-3 lg:max-xl:[&>:last-child]:col-span-2">
         {exam.data && <KeySheetCard examId={examId} versions={exam.data.version_letters} keyBy={exam.data.key_by} keyedBy={exam.data.keyed_by_version} keyed={exam.data.keyed_questions} total={exam.data.question_count} onSaved={() => { void exam.reload(); void papers.reload(); setGridTick((x) => x + 1); }} />}
-        {exam.data && <ExamStudentsCard examId={examId} enrolled={exam.data.enrolled ?? 0} onChanged={() => { void exam.reload(); void papers.reload(); setGridTick((x) => x + 1); }} />}
         <Card ref={sheetsDrop.ref} className="relative flex flex-col gap-3 p-5">
           <DropHint over={sheetsDrop.over} label={t("drop.sheets")} />
           <div className="flex items-start gap-3">
@@ -198,15 +201,14 @@ function ScanBoard({ examId }: { examId: number }) {
           <Button data-shortcut="scan.import" data-hint="alt" variant="primary" size="lg" onClick={pick} disabled={!!progress}><FileUp />{t("sc.import")}</Button>
           <Hint id="alt" title="hint.alt.t" text="hint.alt.b" delay={1500} />
           <Button data-shortcut="scan.phone" onClick={() => setPhone(true)} disabled={!!progress}><Smartphone />{t("mob.button")}</Button>
-          <Button data-shortcut="scan.processAll" onClick={() => process(pending)} disabled={!!progress || !pending.length}><Play />{t("sc.processAll", { n: pending.length })}</Button>
-          <Button data-shortcut="scan.retry" onClick={() => process(failed)} disabled={!!progress || !failed.length}><RotateCcw />{t("sc.retryFailed", { n: failed.length })}</Button>
-          <span className="flex-1" />
-
+          {pending.length > 0 && <Button data-shortcut="scan.processAll" onClick={() => process(pending)} disabled={!!progress}><Play />{t("sc.processAll", { n: pending.length })}</Button>}
+          {failed.length > 0 && <Button data-shortcut="scan.retry" onClick={() => process(failed)} disabled={!!progress}><RotateCcw />{t("sc.retryFailed", { n: failed.length })}</Button>}
           </div>
           {exam.data && exam.data.keyed_questions === 0 && (
             <p className="flex items-center gap-2 text-[12.5px] text-warning"><AlertTriangle className="size-4" />{t("sc.noKey")}</p>
           )}
         </Card>
+        {exam.data && <ExamStudentsCard examId={examId} enrolled={exam.data.enrolled ?? 0} onChanged={() => { void exam.reload(); void papers.reload(); setGridTick((x) => x + 1); }} />}
       </div>
       {exam.data && <GradeBar exam={exam.data} rows={rows} busy={progress} onGraded={() => { void exam.reload(); void papers.reload(); setGridTick((x) => x + 1); }} />}
       <SmartBanners examId={examId} rows={rows} onRemove={removePapers} onChanged={() => { void papers.reload(); setGridTick((x) => x + 1); }} />
@@ -247,7 +249,7 @@ function ScanBoard({ examId }: { examId: number }) {
                       { heading: p.full_name ?? p.file_name },
                       { label: t("sc.review"), icon: ScanLine, disabled: p.status === "pending" || p.status === "failed", onClick: () => navigate(`/scan/${examId}/review/${p.id}`) },
                       { label: t("cm.reprocess"), icon: RotateCcw, onClick: () => void process([p.id]) },
-                      { label: t(selected.has(p.id) ? "cm.unselect" : "cm.select"), icon: Check, onClick: () => { const n = new Set(selected); if (n.has(p.id)) n.delete(p.id); else n.add(p.id); setSelected(n); } },
+                      { label: t(selected.has(p.id) ? "cm.unselect" : "cm.select"), icon: Check, onClick: () => setOne(p.id, !selected.has(p.id)) },
                       { separator: true },
                       { label: t("common.delete"), icon: Trash2, danger: true, onClick: () => removePapers([p.id]) },
                     ])} />}
@@ -282,13 +284,13 @@ function PaperLine({ p, examId, checked, onCheck, onDragStart, onDragOver, onMen
         <Badge tone={STATUS_TONE[p.status]}>{t(`sc.status.${p.status}` as TKey)}</Badge></td>
       <td className="tabular px-3 py-2 text-muted">{p.sheet_serial ?? "—"}</td>
       <td className="px-3 py-2"><div dir="auto" className="font-medium">{p.score != null ? <StudentHover paperId={p.id} examId={examId}><span className="decoration-dotted underline-offset-4 hover:underline">{p.full_name ?? "—"}</span></StudentHover> : p.full_name ?? "—"}</div><div className="tabular text-[11.5px] text-muted">{p.student_number ?? p.student_number_read ?? ""}</div></td>
-      <td className="tabular px-3 py-2">{p.score == null ? "—" : <>{p.score} <span className="text-muted">({p.percentage}%)</span></>}</td>
+      <td className="tabular px-3 py-2">{p.score == null ? "—" : <bdi dir="ltr">{p.score} <span className="text-muted">({p.percentage}%)</span></bdi>}</td>
       <td className="px-3 py-2 text-[12px]">
         <div className="flex flex-wrap gap-1">
           {p.unresolved > 0 && <Badge tone="warning">{p.unresolved} ?</Badge>}
           {p.flags.map((f) => <Badge key={f} tone={p.status === "failed" ? "danger" : "warning"}>{t(`flag.${f}` as TKey)}</Badge>)}
         </div>
-        {p.error_message && <div className="mt-0.5 text-danger">{p.error_message}</div>}
+        {p.error_message && <div className="mt-0.5 text-danger">{engineText(p.error_message)}</div>}
       </td>
       <td className="px-3 py-2 text-end">{canReview && <Button size="sm" variant={p.status === "needs_review" ? "primary" : "ghost"} onClick={() => navigate(`/scan/${examId}/review/${p.id}`)}>{t("sc.review")}<ChevronRight className="rtl:rotate-180" /></Button>}</td>
     </tr>
@@ -310,11 +312,13 @@ function Review({ examId, paperId }: { examId: number; paperId: number }) {
   const [busy, setBusy] = useState(false);
   const [debug, setDebug] = useState<{ image: string; rotation: number; alignment_error_mm: number } | null>(null);
   const celebrate = useCelebrate();
-  useUnsavedGuard(Object.keys(edits).length > 0, t("guard.review"));
+  const readSid = data?.paper.student_number ?? data?.paper.student_number_read ?? "";
+  const dirty = Object.keys(edits).length > 0 || (!!data && (sid.trim() !== readSid || ver !== (data.paper.exam_version ?? "")));
+  useUnsavedGuard(dirty, t("guard.review"));
   const [zoom, setZoom] = useState(false);
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
-      if ((e.target as HTMLElement).closest("input, textarea")) return;
+      if (e.ctrlKey || e.metaKey || e.altKey || (e.target as HTMLElement).closest("input, textarea")) return; // Ctrl+Z is undo
       if (e.key === "z" || e.key === "Z" || e.key === "ئ") setZoom((z) => !z);
     };
     window.addEventListener("keydown", key);
@@ -340,7 +344,8 @@ function Review({ examId, paperId }: { examId: number; paperId: number }) {
   const list = onlyIssues ? issues : answers;
   const unresolved = answers.filter((a) => a.flag === "ambiguous" && a.final_answer == null && !(a.question_no in edits)).length;
 
-  const save = async (approve: boolean) => {
+  /** False when the engine refused (the message is already on the screen). */
+  const save = async (approve: boolean): Promise<boolean> => {
     setBusy(true);
     try {
       const sidChanged = sid.trim() !== (data.paper.student_number ?? data.paper.student_number_read ?? "");
@@ -348,7 +353,8 @@ function Review({ examId, paperId }: { examId: number; paperId: number }) {
         version: ver !== (data.paper.exam_version ?? "") ? ver : undefined });
       setData({ ...data, ...d, image: data.image, bubbles: data.bubbles, id_bubbles: data.id_bubbles, aligned: data.aligned, page_mm: data.page_mm });
       setEdits({});
-      if (approve) {
+      if (!approve) toast("success", t("rv.saved"));
+      else {
         toast("success", t("rv.approved"));
         const left = (await api.scan.list(examId, "needs_review")).filter((p) => p.id !== paperId);
         const next = left[0];
@@ -358,8 +364,10 @@ function Review({ examId, paperId }: { examId: number; paperId: number }) {
           { label: t("rv.gradeNow"), to: `/scan/${examId}`, primary: true }, { label: t("ex.results"), to: `/results/${examId}` },
         ] });
       }
+      return true;
     } catch (e) {
       toast("error", (e as Error).message);
+      return false;
     } finally {
       setBusy(false);
     }
@@ -386,7 +394,9 @@ function Review({ examId, paperId }: { examId: number; paperId: number }) {
         <Button size="sm" variant="ghost" onClick={async () => { try { setDebug(await api.scan.debug(paperId)); } catch (e) { toast("error", (e as Error).message); } }}><Bug />{t("rv.debug")}</Button>
         <Button size="sm" variant="ghost" onClick={async () => {
           if (!(await confirm({ message: t("rv.keyConfirm") }))) return;
-          try { await save(false); await api.exams.keyFromPaper(examId, paperId); toast("success", t("ex.keySaved")); void reload(); } catch (e) { toast("error", (e as Error).message); }
+          // The key is taken from the saved answers: not saved, no key.
+          if (dirty && !(await save(false))) return;
+          try { await api.exams.keyFromPaper(examId, paperId); toast("success", t("ex.keySaved")); void reload(); } catch (e) { toast("error", (e as Error).message); }
         }}><KeyRound />{t("rv.useAsKey")}</Button>
         <Button onClick={() => save(false)} disabled={busy}>{t("rv.saveOnly")}</Button>
         <Button data-shortcut="review.approve" variant="primary" onClick={() => save(true)} disabled={busy || unresolved > 0} title={unresolved ? `${unresolved} ?` : undefined}><Check />{t("rv.approve")}{unresolved > 0 && ` (${unresolved})`}</Button>
@@ -424,7 +434,7 @@ function Review({ examId, paperId }: { examId: number; paperId: number }) {
                 </svg>
               )}
             </div>
-          ) : <p className="text-danger">{data.image === null ? "Image unavailable" : <Spinner />}</p>}
+          ) : <p className="p-6 text-center text-[13px] text-danger">{data.image === null ? t("rv.noImage") : <Spinner />}</p>}
           <div className="mt-2 flex flex-wrap gap-3 text-[11.5px] text-muted">
             <span className="flex items-center gap-1"><i className="inline-block size-2.5 rounded-full border-2 border-[#16a34a]" />{t("rv.legend.ok")}</span>
             <span className="flex items-center gap-1"><i className="inline-block size-2.5 rounded-full border-2 border-dashed border-[#ea580c]" />{t("rv.legend.ambiguous")}</span>
@@ -434,9 +444,9 @@ function Review({ examId, paperId }: { examId: number; paperId: number }) {
         </Card>
         <Card className="flex min-h-0 flex-col">
           <div className="space-y-2 border-b border-border p-4">
-            <div className="text-[13px] font-medium">{t("rv.studentId")}</div>
+            <label htmlFor="rv-sid" className="block text-[13px] font-medium">{t("rv.studentId")}</label>
             <div className="flex gap-2">
-              <Input className="tabular" dir="ltr" inputMode="numeric" value={sid} onChange={(e) => setSid(e.target.value)} />
+              <Input id="rv-sid" className="tabular" dir="ltr" inputMode="numeric" value={sid} onChange={(e) => setSid(e.target.value)} />
             </div>
             <div className="text-[12px] text-muted">{t("rv.read")}: <span className="tabular">{data.paper.student_number_read ?? "—"}</span>{data.paper.full_name && <> · <span dir="auto" className="font-medium text-fg">{data.paper.full_name}</span></>}</div>
             <ReadNotes diag={data.paper.diagnostics} misaligned={data.paper.flags.includes("check_alignment")} hasStudent={!!data.paper.student_id} onPick={(num) => setSid(num)} current={sid} />
@@ -448,11 +458,19 @@ function Review({ examId, paperId }: { examId: number; paperId: number }) {
                 {data.paper.version_read && <span className="text-[12px] text-muted">{t("grid.versionRead", { v: data.paper.version_read })}</span>}
               </div>
             )}
-            {data.result && <div className="text-[13px]">{t("sc.score")}: <b className="tabular">{data.result.score} / {data.result.max_score}</b> · {data.result.percentage}% · <span dir="auto">{data.result.grade}</span></div>}
+            {data.result && <div className="text-[13px]">{t("sc.score")}: <bdi dir="ltr" className="tabular"><b>{data.result.score} / {data.result.max_score}</b> · {data.result.percentage}%</bdi> · <span dir="auto">{data.result.grade}</span></div>}
             {exam.data && <div className="text-[11.5px] text-muted" dir="auto">{exam.data.name}</div>}
           </div>
           <div className="border-b border-border px-4 py-2"><Switch label={t("rv.onlyIssues")} checked={onlyIssues} onChange={setOnlyIssues} /></div>
-          <ul className="min-h-0 flex-1 divide-y divide-border overflow-auto">
+          {!list.length && (
+            <div className="flex flex-1 flex-col items-center justify-center gap-2 p-6 text-center">
+              <span className="flex size-10 items-center justify-center rounded-full bg-success-soft text-success"><Check className="size-5" /></span>
+              <div className="text-[13.5px] font-semibold">{t("rv.noIssues")}</div>
+              <p className="max-w-64 text-[12.5px] text-muted">{t("rv.noIssuesHint")}</p>
+              <Button size="sm" className="mt-1" onClick={() => setOnlyIssues(false)}>{t("rv.showAll")}</Button>
+            </div>
+          )}
+          <ul className={cn("min-h-0 flex-1 divide-y divide-border overflow-auto", !list.length && "hidden")}>
             {list.map((a) => {
               const v = value(a.question_no);
               const n = data.bubbles?.[String(a.question_no)]?.length ?? a.ratios.length;

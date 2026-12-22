@@ -7,6 +7,7 @@ import { Segmented, Spinner } from "@/components/ui/misc";
 import { useToast } from "@/components/ui/toast";
 import { api, call } from "@/lib/engine";
 import { useHistory } from "@/lib/history";
+import { useFlushOnLeave } from "@/lib/guard";
 import { useI18n, type TKey } from "@/lib/i18n";
 import type { AnswerRegion, IdRegion, ImportedDesign, Issue, Region, SelfTestResult, Template } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -66,7 +67,7 @@ export function ImportedEditor({ tpl }: { tpl: Template }) {
       try {
         const res = await api.templates.update(tpl.id, { design: d as never });
         saved.current = d;
-        setSave("saved");
+        if (latest.current === d) setSave("saved");
         // The engine matched the regions to the printed bubbles while saving:
         // take its snaps for regions that haven't changed since.
         const snaps = new Map(((res.design as ImportedDesign).regions || []).map((r) => [r.id, r.snap ?? null]));
@@ -88,6 +89,15 @@ export function ImportedEditor({ tpl }: { tpl: Template }) {
       clearTimeout(h);
     };
   }, [d, tpl.id, toast]);
+
+  // Leaving within the moment before the autosave: save now, don't drop the edit.
+  const latest = useRef(d);
+  latest.current = d;
+  useFlushOnLeave(() => {
+    if (latest.current === saved.current) return;
+    saved.current = latest.current;
+    void api.templates.update(tpl.id, { design: latest.current as never }).catch((e) => toast("error", (e as Error).message));
+  }, save !== "saved");
 
   const fit = useCallback(() => {
     const el = scrollRef.current;
