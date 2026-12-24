@@ -2,10 +2,10 @@
 // origin at the page's top-left corner.
 
 export type Language = "bilingual" | "ar" | "en";
-export type BlockType = "info_field" | "answers" | "id_grid" | "qr" | "text" | "version_grid" | "stamp";
+export type BlockType = "info_field" | "answers" | "id_grid" | "qr" | "text" | "version_grid" | "stamp" | "student_card";
 export type InfoKey =
   | "student_name" | "student_id" | "exam_code" | "department" | "stage"
-  | "section" | "date" | "subject" | "signature" | "custom";
+  | "section" | "date" | "subject" | "signature" | "hall" | "seat" | "custom";
 
 interface BlockBase { id: string; type: BlockType; x: number; y: number; locked?: boolean }
 export interface InfoFieldBlock extends BlockBase { type: "info_field"; key: InfoKey; label: string; w: number; h: number }
@@ -23,7 +23,8 @@ export interface QrBlock extends BlockBase { type: "qr"; size: number; show_seri
 export interface TextBlock extends BlockBase { type: "text"; w: number; h: number; text: string; font_size: number; show_marking_example: boolean }
 export interface VersionGridBlock extends BlockBase { type: "version_grid"; versions: number; bubble_d: number; bubble_gap: number }
 export interface StampBlock extends BlockBase { type: "stamp"; kind: "committee" | "department" | "custom"; label: string; w: number; h: number }
-export type Block = InfoFieldBlock | AnswersBlock | IdGridBlock | QrBlock | TextBlock | VersionGridBlock | StampBlock;
+export interface StudentCardBlock extends BlockBase { type: "student_card"; w: number; h: number; barcode: boolean; photo: boolean }
+export type Block = StudentCardBlock | InfoFieldBlock | AnswersBlock | IdGridBlock | QrBlock | TextBlock | VersionGridBlock | StampBlock;
 
 export interface Design {
   version: number;
@@ -34,10 +35,12 @@ export interface Design {
     show_university: boolean; show_university_alt: boolean; show_college: boolean;
     show_department: boolean; show_faculty: boolean; show_exam_header: boolean;
     exam_title: string; academic_year: string; exam_date: string; direction: "rtl" | "ltr";
+    teacher?: string; duration?: string; full_mark?: string;
     text_align: "center" | "start" | "end";
   };
   style: { frames: boolean; frame_width: "thin" | "normal" | "thick"; rounded: boolean; font_size: "small" | "normal" | "large"; bubble_size: "auto" | "small" | "medium" | "large";
-    theme?: SheetTheme; color?: SheetColor };
+    theme?: SheetTheme; color?: SheetColor | "custom"; custom_color?: string; zebra?: boolean; row_groups?: 0 | 5 | 10;
+    page_border?: "none" | "line" | "double"; watermark?: "none" | "text" | "logo"; watermark_text?: string };
   preset: "top" | "bottom" | "left" | "right";
   footer: { enabled: boolean; text: string; show_contact: boolean; show_layout_id: boolean };
   fiducials: { size: number; inset: number };
@@ -65,7 +68,7 @@ export interface Profile {
 export interface TemplateSummary {
   id: number; name: string; description: string; created_at: string; updated_at: string;
   layout_id: string; question_count: number; max_options: number; orientation: string;
-  error_count: number; printed: boolean; imported?: boolean;
+  error_count: number; printed: boolean; imported?: boolean; roster?: number;
 }
 export interface Template extends TemplateSummary { design: Design | ImportedDesign }
 
@@ -95,6 +98,13 @@ export interface LogEntry { id: number; ts: string; level: string; source: strin
 
 // ------------------------------------------------------------ phases 4-8
 export interface Student { id: number; student_number: string; full_name: string; department: string; stage: string; section: string }
+export interface Roster { students: Student[]; needed_digits: number }
+export interface RosterImport extends Partial<Roster> {
+  rows: number; added: number; already: number; codes_made: number; invalid: number;
+  problems: { row: number; student_number: string; errors: Record<string, string> }[];
+  renamed: { student_number: string; from: string; to: string }[]; renamed_count: number;
+  sample: { full_name: string; student_number: string; made_code?: boolean }[];
+}
 export interface StudentFacets { departments: string[]; stages: string[]; sections: string[]; total: number }
 export interface ImportSummary {
   rows: number; new: number; updated: number; skipped: number; invalid: number; committed?: boolean;
@@ -245,7 +255,7 @@ export interface MobileStatus {
 }
 export interface Reliability { kr20: number; items: number; students: number; level: "excellent" | "good" | "fair" | "poor" }
 
-export type SheetTheme = "classic" | "modern" | "elegant" | "minimal" | "bold";
+export type SheetTheme = "classic" | "modern" | "elegant" | "minimal" | "bold" | "soft" | "corners" | "ribbon";
 export type SheetColor = "ink" | "navy" | "green" | "maroon" | "purple" | "teal" | "gold";
 /** Same colours as the engine's SHEET_COLORS (for the swatches). */
 export const SHEET_COLORS: Record<SheetColor, string> = {

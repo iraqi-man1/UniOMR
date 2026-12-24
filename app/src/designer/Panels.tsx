@@ -5,7 +5,7 @@ import { Input, NumberInput, Select, Textarea } from "@/components/ui/input";
 import { Segmented, Switch } from "@/components/ui/misc";
 import { api } from "@/lib/engine";
 import { useI18n, type TKey } from "@/lib/i18n";
-import type { AnswersBlock, Block, Design, IdGridBlock, InfoFieldBlock, InfoKey, Issue, QrBlock, StampBlock, TextBlock, VersionGridBlock } from "@/lib/types";
+import type { AnswersBlock, Block, Design, IdGridBlock, InfoFieldBlock, InfoKey, Issue, QrBlock, StampBlock, StudentCardBlock, TextBlock, VersionGridBlock } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { BLOCK_ICON, blockTitle } from "./blockMeta";
 
@@ -150,11 +150,11 @@ export function BlockList({ design, selected, issues, onSelect }: { design: Desi
 }
 
 // ------------------------------------------------------------------ inspector
-const INFO_KEYS: InfoKey[] = ["student_name", "student_id", "exam_code", "department", "stage", "section", "date", "subject", "signature", "custom"];
+const INFO_KEYS: InfoKey[] = ["student_name", "student_id", "exam_code", "department", "stage", "section", "date", "subject", "signature", "hall", "seat", "custom"];
 const INFO_LABELS: Record<InfoKey, string> = {
   student_name: "اسم الطالب / Student name", student_id: "الرقم الجامعي / Student ID", exam_code: "رمز الامتحان / Exam code",
   department: "القسم / Department", stage: "المرحلة / Stage", section: "الشعبة / Section", date: "التاريخ / Date",
-  subject: "المادة / Subject", signature: "التوقيع / Signature", custom: "مخصص / Custom",
+  subject: "المادة / Subject", signature: "التوقيع / Signature", hall: "القاعة / Exam hall", seat: "رقم المقعد / Seat no.", custom: "مخصص / Custom",
 };
 
 export function Inspector({ block, page, onChange, onDelete }: { block?: Block; page?: { W: number; margin: number; width?: number }; onChange: (patch: Partial<Block>) => void; onDelete: () => void }) {
@@ -240,6 +240,15 @@ export function Inspector({ block, page, onChange, onDelete }: { block?: Block; 
           <Field2 label={t("des.label")}><Input dir="auto" className="h-9" placeholder={t(`des.stamp.${block.kind}` as TKey)} value={block.label} onChange={(e) => set<StampBlock>({ label: e.target.value })} /></Field2>
           <Num label={t("des.w")} value={block.w} min={20} max={120} step={1} onChange={(v) => set<StampBlock>({ w: v })} />
           <Num label={t("des.height")} value={block.h} min={15} max={80} step={1} onChange={(v) => set<StampBlock>({ h: v })} />
+        </>
+      )}
+
+      {block.type === "student_card" && (
+        <>
+          <p className="text-xs leading-relaxed text-muted">{t("des.cardHint")}</p>
+          <Switch label={t("des.cardBarcode")} checked={block.barcode} onChange={(v) => set<StudentCardBlock>({ barcode: v })} />
+          <Switch label={t("des.cardPhoto")} checked={block.photo} onChange={(v) => set<StudentCardBlock>({ photo: v })} />
+          <Num label={t("des.height")} value={block.h} min={16} max={50} step={1} onChange={(v) => set<StudentCardBlock>({ h: v })} />
         </>
       )}
 

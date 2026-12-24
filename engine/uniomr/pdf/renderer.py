@@ -22,6 +22,7 @@ from pathlib import Path
 from typing import Any
 
 from reportlab.graphics import renderPDF
+from reportlab.graphics.barcode.code128 import Code128
 from reportlab.graphics.barcode.qr import QrCodeWidget
 from reportlab.graphics.shapes import Drawing
 from reportlab.lib.colors import Color, black, white
@@ -30,7 +31,7 @@ from reportlab.lib.utils import ImageReader
 from reportlab.pdfgen import canvas as rl_canvas
 
 from ..design.compiler import FOOTER_H, QR_SERIAL_H, compile_layout, has_errors, zones
-from ..design.model import FONT_SCALES, FRAME_WIDTHS, SHEET_COLORS, id_grid_title, info_label, normalize_design, stamp_label, version_title
+from ..design.model import FONT_SCALES, FRAME_WIDTHS, id_grid_title, info_label, normalize_design, sheet_color, stamp_label, version_title
 from .text import FONT_BOLD, FONT_REGULAR, FONT_SEMIBOLD, draw, has_arabic, register_fonts, width, wrap
 
 INK = Color(0.10, 0.10, 0.12)
@@ -46,17 +47,21 @@ class SheetRenderError(ValueError):
     pass
 
 
-def qr_payload(layout_id: str, serial: int) -> str:
-    """QR content: ``UOMR|1|<layout_id>|<serial>``; serial 0 = master copy."""
-    return f"{QR_PREFIX}|1|{layout_id}|{serial}"
+def qr_payload(layout_id: str, serial: int, student: str = "") -> str:
+    """QR content: ``UOMR|1|<layout_id>|<serial>``; serial 0 = master copy.
+    A personal sheet adds ``|<student number>``."""
+    return f"{QR_PREFIX}|1|{layout_id}|{serial}" + (f"|{student}" if student else "")
 
 
 def parse_qr_payload(text: str) -> dict | None:
     parts = (text or "").strip().split("|")
-    if len(parts) != 4 or parts[0] != QR_PREFIX or parts[1] != "1":
+    if len(parts) not in (4, 5) or parts[0] != QR_PREFIX or parts[1] != "1":
         return None
     try:
-        return {"layout_id": parts[2], "serial": int(parts[3])}
+        out = {"layout_id": parts[2], "serial": int(parts[3])}
+        if len(parts) == 5 and re.fullmatch(r"[0-9]{1,14}", parts[4]):
+            out["student"] = parts[4]
+        return out
     except ValueError:
         return None
 
@@ -157,6 +162,12 @@ def _header(p: _Page, design: dict, profile: dict, logo_path: Path | None) -> No
         meta.append(_bi(lang, "Academic Year", "العام الدراسي") + ": " + hd["academic_year"])
     if hd["exam_date"]:
         meta.append(_bi(lang, "Date", "التاريخ") + ": " + hd["exam_date"])
+    if hd["duration"]:
+        meta.append(_bi(lang, "Time", "الوقت") + ": " + hd["duration"])
+    if hd["full_mark"]:
+        meta.append(_bi(lang, "Full mark", "الدرجة الكاملة") + ": " + hd["full_mark"])
+    if hd["teacher"]:
+        lines.append((_bi(lang, "Instructor", "مدرّس المادة") + ": " + hd["teacher"], FONT_REGULAR, 8.5))
     if meta:
         lines.append(("     ".join(meta), FONT_REGULAR, 8.5))
 
@@ -203,7 +214,7 @@ def _header(p: _Page, design: dict, profile: dict, logo_path: Path | None) -> No
         c.line(p.X(x), p.Y(ry - 0.4), p.X(x + w), p.Y(ry - 0.4))
         c.setLineWidth(0.3)
         c.line(p.X(x), p.Y(ry + 0.4), p.X(x + w), p.Y(ry + 0.4))
-    elif theme == "bold":
+    elif theme in ("bold", "ribbon"):
         c.setStrokeColor(_accent(design))
         c.setLineWidth(2.2)
         c.line(p.X(x), p.Y(ry), p.X(x + w), p.Y(ry))
@@ -227,7 +238,7 @@ def _fs(design: dict) -> float:
 
 def _accent(design: dict) -> Color:
     """The look's colour; the classic look keeps the original greys."""
-    return Color(*SHEET_COLORS[design["style"]["color"]])
+    return Color(*sheet_color(design["style"]))
 
 
 def _tint(c: Color, k: float) -> Color:
@@ -276,6 +287,27 @@ def _frame(p: _Page, design: dict, x: float, y: float, w: float, h: float, radiu
         if not force:
             c.setLineWidth(lw * 2.2)
             c.line(p.X(x), p.Y(y), p.X(x + min(w, 14)), p.Y(y))
+    elif theme == "soft":
+        # A light panel instead of an outline; writing boxes stay white in it.
+        if force:
+            c.setStrokeColor(_tint(_accent(design), 0.55))
+            c.setLineWidth(lw)
+            p.rect(x, y, w, h, radius=rad * 1.4)
+        else:
+            c.setFillColor(_tint(_accent(design), 0.94))
+            p.rect(x, y, w, h, stroke=0, fill=1, radius=rad * 1.8)
+    elif theme == "corners":
+        c.setStrokeColor(_accent(design))
+        c.setLineWidth(lw * 1.5)
+        a = min(5.0, w / 4, h / 3)
+        for cx, dx in ((x, a), (x + w, -a)):
+            for cy, dy in ((y, a), (y + h, -a)):
+                c.line(p.X(cx), p.Y(cy), p.X(cx + dx), p.Y(cy))
+                c.line(p.X(cx), p.Y(cy), p.X(cx), p.Y(cy + dy))
+    elif theme == "ribbon":
+        c.setStrokeColor(_accent(design))
+        c.setLineWidth(lw)
+        p.rect(x, y, w, h, radius=rad)
     else:  # bold
         c.setStrokeColor(_accent(design))
         c.setLineWidth(lw * 1.8)
@@ -283,7 +315,8 @@ def _frame(p: _Page, design: dict, x: float, y: float, w: float, h: float, radiu
 
 
 # Info fields filled in on a personal sheet, and the student's key for each.
-PERSONAL_FIELDS = {"student_name": "full_name", "department": "department", "stage": "stage", "section": "section"}
+PERSONAL_FIELDS = {"student_name": "full_name", "student_id": "student_number", "department": "department", "stage": "stage", "section": "section",
+                   "hall": "hall", "seat": "seat"}
 
 
 def _info_field(p: _Page, block: dict, design: dict, student: dict | None = None) -> None:
@@ -321,6 +354,11 @@ def personal_id(student: dict, digits: int) -> str:
     return num.zfill(digits)
 
 
+def _qr_student(student: dict | None) -> str:
+    num = re.sub(r"\s+", "", str((student or {}).get("student_number") or ""))
+    return num if re.fullmatch(r"[0-9]{1,14}", num) else ""
+
+
 def _bubble(p: _Page, cx: float, cy: float, r: float, label: str) -> None:
     c = p.c
     c.setStrokeColor(OUTLINE)
@@ -332,14 +370,156 @@ def _bubble(p: _Page, cx: float, cy: float, r: float, label: str) -> None:
         p.text_mid(label, cx, cy, FONT_REGULAR, size, "center")
 
 
+def _ribbon(p: _Page, design: dict, rect: dict, cy: float, h: float) -> Color:
+    """The "ribbon" look: a filled bar behind a block's title. Returns the ink
+    for the title."""
+    if _theme(design) != "ribbon":
+        return _title_ink(design)
+    p.c.setFillColor(_accent(design))
+    p.rect(rect["x"] + 1.2, cy - h / 2, rect["w"] - 2.4, h, stroke=0, fill=1, radius=1.0 if design["style"]["rounded"] else 0.0)
+    return white
+
+
+def _row_aids(p: _Page, layout: dict, block: dict, rect: dict, design: dict) -> None:
+    """Light bands and rules that lead the eye along a row of bubbles."""
+    st = design["style"]
+    if not st["zebra"] and not st["row_groups"]:
+        return
+    rows = sorted({q["options"][0]["cy"] for q in layout["answers"] if q["block"] == block["id"]})
+    c, pitch = p.c, block["row_pitch"]
+    x, w = rect["x"] + 1.0, rect["w"] - 2.0
+    for i, cy in enumerate(rows):
+        if st["zebra"] and i % 2:
+            c.setFillColor(_tint(_accent(design), 0.9))
+            p.rect(x, cy - pitch / 2, w, pitch, stroke=0, fill=1)
+    if st["row_groups"]:
+        c.setStrokeColor(_tint(_accent(design), 0.45))
+        c.setLineWidth(0.4)
+        for i, cy in enumerate(rows[:-1], start=1):
+            if i % st["row_groups"] == 0:
+                c.line(p.X(x), p.Y(cy + pitch / 2), p.X(x + w), p.Y(cy + pitch / 2))
+
+
+def _watermark(p: _Page, design: dict, layout: dict, logo_path: Path | None) -> None:
+    """Very light, behind everything: far below what the reader takes for a mark."""
+    st, c = design["style"], p.c
+    W, H = layout["page"]["width"], layout["page"]["height"]
+    if st["watermark"] == "logo" and logo_path and Path(logo_path).exists():
+        try:
+            img = ImageReader(str(logo_path))
+            iw, ih = img.getSize()
+        except Exception as exc:
+            raise SheetRenderError(f"Logo image could not be read: {exc}") from exc
+        k = min(W, H) * 0.6 / max(iw, ih)
+        c.saveState()
+        c.setFillAlpha(0.07)
+        c.drawImage(img, p.X((W - iw * k) / 2), p.Y((H + ih * k) / 2), iw * k * mm, ih * k * mm, mask="auto")
+        c.restoreState()
+    elif st["watermark"] == "text" and st["watermark_text"].strip():
+        text, size = st["watermark_text"].strip(), 90.0
+        room = min(W, H) * 1.05 * mm
+        size = min(size, size * room / max(1.0, width(text, FONT_BOLD, size)))
+        c.saveState()
+        c.translate(W / 2 * mm, H / 2 * mm)
+        c.rotate(45 if H >= W else 30)
+        c.setFillColor(_tint(_accent(design), 0.92))
+        draw(c, text, 0, -size * 0.33, FONT_BOLD, size, "center")
+        c.restoreState()
+
+
+def _page_border(p: _Page, design: dict, layout: dict) -> None:
+    """Rules between the corner marks, never touching them."""
+    kind = design["style"]["page_border"]
+    if kind == "none":
+        return
+    W, H = layout["page"]["width"], layout["page"]["height"]
+    f = design["fiducials"]
+    a, m = f["inset"] + f["size"] + 4.0, f["inset"] + f["size"] / 2
+    c = p.c
+    c.setStrokeColor(_accent(design))
+    for off, lw in ((0.0, 0.9), (1.4, 0.35)) if kind == "double" else ((0.0, 0.7),):
+        c.setLineWidth(lw)
+        for y in (m + off, H - m - off):
+            c.line(p.X(a), p.Y(y), p.X(W - a), p.Y(y))
+        for x in (m + off, W - m - off):
+            c.line(p.X(x), p.Y(a), p.X(x), p.Y(H - a))
+
+
+def _student_card(p: _Page, block: dict, design: dict, student: dict | None) -> None:
+    """Who this sheet belongs to: name, number, details and a barcode. Without
+    a student the same places are ruled for writing."""
+    c = p.c
+    x, y, w, h = block["x"], block["y"], block["w"], block["h"]
+    _frame(p, design, x, y, w, h, 1.5)
+    lang, rtl = design["language"], design["header"]["direction"] == "rtl"
+    st = student or {}
+    pad = 2.5
+    left, right = x + pad, x + w - pad
+    if block["photo"]:  # at the reading start, like an identity card
+        ph = h - 2 * pad
+        pw = ph * 0.78
+        px = right - pw if rtl else left
+        c.saveState()
+        c.setStrokeColor(FRAME)
+        c.setLineWidth(0.4)
+        c.setDash(1.6, 1.2)
+        p.rect(px, y + pad, pw, ph, radius=1.0 if design["style"]["rounded"] else 0.0)
+        c.restoreState()
+        c.setFillColor(LABEL_GREY)
+        p.text_mid(_bi("ar" if lang == "bilingual" else lang, "Photo", "صورة"), px + pw / 2, y + h / 2, FONT_REGULAR, 6, "center")
+        left, right = (left, right - pw - 3) if rtl else (left + pw + 3, right)
+    number = str(st.get("student_number") or "")
+    if block["barcode"]:
+        bw = min(52.0, (right - left) * 0.36)
+        bx = left if rtl else right - bw
+        if number:
+            code = Code128(number, barWidth=1.0, barHeight=(h - 2 * pad - 4.2) * mm, quiet=0)
+            unit = min(1.35, bw * mm / code.width)
+            code = Code128(number, barWidth=unit, barHeight=(h - 2 * pad - 4.2) * mm, quiet=0)
+            c.setFillColor(black)
+            code.drawOn(c, p.X(bx + bw / 2) - code.width / 2, p.Y(y + h - pad - 4.2))
+            c.setFillColor(INK)
+            p.text_mid(number, bx + bw / 2, y + h - pad - 1.6, FONT_BOLD, 9, "center")
+        left, right = (left + bw + 4, right) if rtl else (left, right - bw - 4)
+    anchor, side = (right, "right") if rtl else (left, "left")
+    room = right - left
+    cap = 6.2 * _fs(design)
+    c.setFillColor(MUTED)
+    p.text(_bi(lang, "Student", "الطالب"), anchor, y + pad + cap * 0.352778, FONT_SEMIBOLD, cap, side)
+    name = str(st.get("full_name") or "")
+    base = y + pad + cap * 0.352778 + (h - 2 * pad) * 0.38
+    if name:
+        size = min(17.0, (h - 2 * pad) * 0.36 / 0.352778)
+        while size > 7 and width(name, FONT_BOLD, size) > room * mm:
+            size -= 0.25
+        c.setFillColor(INK if _theme(design) == "classic" else _accent(design))
+        p.text(name, anchor, base, FONT_BOLD, size, side)
+    else:
+        c.setStrokeColor(FRAME)
+        c.setLineWidth(0.4)
+        c.line(p.X(left), p.Y(base + 0.6), p.X(right), p.Y(base + 0.6))
+    items = [((f"{ar}: " if lang != "en" else f"{en}: ") + str(st[k])) for k, en, ar in (
+        ("department", "Department", "القسم"), ("stage", "Stage", "المرحلة"), ("section", "Section", "الشعبة"),
+        ("hall", "Hall", "القاعة"), ("seat", "Seat", "المقعد")) if str(st.get(k) or "").strip()]
+    if number and not block["barcode"]:
+        items.insert(0, ("الرقم: " if lang != "en" else "No.: ") + number)
+    if items:
+        line, size = "   ·   ".join(items), 8.5 * _fs(design)
+        while size > 5 and width(line, FONT_SEMIBOLD, size) > room * mm:
+            size -= 0.25
+        c.setFillColor(INK)
+        p.text(line, anchor, y + h - pad - 0.8, FONT_SEMIBOLD, size, side)
+
+
 def _answers(p: _Page, layout: dict, block: dict, design: dict) -> None:
     c = p.c
     rect = next(r for r in layout["blocks"] if r["id"] == block["id"])
     _frame(p, design, rect["x"], rect["y"], rect["w"], rect["h"])
     meta = next(a for a in layout["answer_blocks"] if a["id"] == block["id"])
     inside = meta["label_style"] == "inside"
+    _row_aids(p, layout, block, rect, design)
     if meta.get("title"):
-        c.setFillColor(_title_ink(design))
+        c.setFillColor(_ribbon(p, design, rect, meta["title_anchor"][1], 4.6))
         tx, ty = meta["title_anchor"]
         size = 8.5 * _fs(design)
         while size > 5.5 and width(meta["title"], FONT_BOLD, size) > (rect["w"] - 4) * mm:
@@ -370,7 +550,7 @@ def _id_grid(p: _Page, layout: dict, block: dict, design: dict, student: dict | 
     tsize = 7.0
     while tsize > 4.5 and width(title, FONT_SEMIBOLD, tsize) > (rect["w"] - 2) * mm:
         tsize -= 0.25
-    c.setFillColor(_title_ink(design))
+    c.setFillColor(_ribbon(p, design, rect, field["title_anchor"][1], 4.4))
     tx, ty = field["title_anchor"]
     p.text_mid(title, tx, ty, FONT_SEMIBOLD, tsize, "center")
     filled = personal_id(student, len(field["columns"])) if student and field["kind"] == "student_id" else ""
@@ -412,7 +592,7 @@ def _version_grid(p: _Page, layout: dict, block: dict, design: dict, version: st
     vf = layout["version_field"]
     rect = next(r for r in layout["blocks"] if r["id"] == block["id"])
     _frame(p, design, rect["x"], rect["y"], rect["w"], rect["h"])
-    p.c.setFillColor(_title_ink(design))
+    p.c.setFillColor(_ribbon(p, design, rect, vf["title_anchor"][1], 4.0))
     tx, ty = vf["title_anchor"]
     title = version_title(design["language"]) + (f": {version}" if version else "")
     p.text_mid(title, tx, ty, FONT_BOLD if version else FONT_SEMIBOLD, 7.5 if version else 7.0, "center")
@@ -587,7 +767,9 @@ def draw_sheet(c: rl_canvas.Canvas, design: dict, layout: dict, profile: dict, l
     W, H = layout["page"]["width"], layout["page"]["height"]
     c.setPageSize((W * mm, H * mm))
     p = _Page(c, H)
+    _watermark(p, design, layout, logo_path)
     _fiducials(p, layout)
+    _page_border(p, design, layout)
     _header(p, design, profile, logo_path)
     for b in design["blocks"]:
         t = b["type"]
@@ -598,13 +780,15 @@ def draw_sheet(c: rl_canvas.Canvas, design: dict, layout: dict, profile: dict, l
         elif t == "id_grid":
             _id_grid(p, layout, b, design, student)
         elif t == "qr":
-            _qr(p, layout, b, qr_payload(layout["layout_id"], serial), serial)
+            _qr(p, layout, b, qr_payload(layout["layout_id"], serial, _qr_student(student)), serial)
         elif t == "text":
             _text_block(p, b, design)
         elif t == "version_grid":
             _version_grid(p, layout, b, design, version)
         elif t == "stamp":
             _stamp(p, b, design)
+        elif t == "student_card":
+            _student_card(p, b, design, student)
     _footer(p, design, layout, profile)
 
 
@@ -617,7 +801,7 @@ def render_pdf(
     template: dict | None = None,
     allow_errors: bool = False,
     version: str = "",
-    students: list[dict] | None = None,
+    students: list[dict | None] | None = None,
 ) -> tuple[bytes, dict]:
     """Render ``copies`` pages and return ``(pdf_bytes, layout)``.
 
@@ -630,7 +814,8 @@ def render_pdf(
 
     ``students`` (personal sheets): one page per student instead of
     ``copies``, with the name and other details printed in the matching
-    fields and the student number already shaded in the ID grid.
+    fields and the student number already shaded in the ID grid and named in
+    the QR code. ``None`` in the list is a sheet without a name.
     """
     register_fonts()
     design = normalize_design(design)
@@ -641,11 +826,12 @@ def render_pdf(
     if students is not None:
         if not students:
             raise SheetRenderError("No students to print personal sheets for")
-        if not any(f["kind"] == "student_id" for f in layout["id_fields"]):
-            raise SheetRenderError("Personal sheets need a student ID grid on the sheet")
-        digits = len(next(f for f in layout["id_fields"] if f["kind"] == "student_id")["columns"])
+        grid = next((f for f in layout["id_fields"] if f["kind"] == "student_id"), None)
+        if not grid and not layout.get("qr"):
+            raise SheetRenderError("Personal sheets need a student ID grid or a QR code on the sheet")
         for st in students:  # check every number before drawing anything
-            personal_id(st, digits)
+            if st:
+                personal_id(st, len(grid["columns"]) if grid else 14)
         copies = len(students)
     if copies < 1 or copies > 5000:
         raise SheetRenderError("Copies must be between 1 and 5000")
@@ -670,13 +856,18 @@ def render_pdf(
     return buf.getvalue(), layout
 
 
-def render_preview_png(design: dict, profile: dict | None, logo_path: Path | None, dpi: int = 110) -> tuple[bytes, dict, list[dict[str, Any]]]:
+def _can_name(design: dict) -> bool:
+    return any(b["type"] == "qr" or (b["type"] == "id_grid" and b["kind"] == "student_id") for b in design["blocks"])
+
+
+def render_preview_png(design: dict, profile: dict | None, logo_path: Path | None, dpi: int = 110,
+                       student: dict | None = None) -> tuple[bytes, dict, list[dict[str, Any]]]:
     """Render one page to PNG for the live designer preview (errors allowed)."""
     from .raster import render_page
 
     design = normalize_design(design)
     _, issues = compile_layout(design)
-    pdf, layout = render_pdf(design, profile, logo_path, allow_errors=True)
+    pdf, layout = render_pdf(design, profile, logo_path, allow_errors=True, students=[student] if student and _can_name(design) else None)
     img = render_page(pdf, 0, dpi)
     out = io.BytesIO()
     img.save(out, format="PNG", optimize=False)

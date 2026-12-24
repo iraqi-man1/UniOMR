@@ -203,7 +203,8 @@ class ExamsMixin:
     def exams_get(self, id: int) -> dict:
         return self._exam_out(self._exam_row(id))
 
-    def exams_create(self, name: str, template_id: int, **params: Any) -> dict:
+    def exams_create(self, name: str, template_id: int, with_roster: bool = False, **params: Any) -> dict:
+        """``with_roster``: enrol the students of the template's own list."""
         vals = self._validate_policy({"name": name, **params})
         layout_ref, layout = self._lock_template_layout(template_id)
         vals.setdefault("grading_scale_json", json.dumps(DEFAULT_SCALE, ensure_ascii=False))
@@ -217,6 +218,9 @@ class ExamsMixin:
         cur = self.db.execute(
             f"INSERT INTO exams({', '.join(cols)}) VALUES ({', '.join('?' * len(cols))})", tuple(cols.values())
         )
+        if with_roster:
+            self.db.execute("INSERT OR IGNORE INTO exam_students(exam_id, student_id) SELECT ?, student_id FROM template_students WHERE template_id = ?",
+                            (cur.lastrowid, int(template_id)))
         self.db.log("info", "exams", "Examination created", {"exam": cur.lastrowid, "layout": layout["layout_id"]})
         return self.exams_get(cur.lastrowid)
 
@@ -392,6 +396,7 @@ class ExamsMixin:
             n = c.execute("DELETE FROM exam_students WHERE exam_id = ?", (row["id"],)).rowcount
             gone = sum(c.execute("""DELETE FROM students WHERE id = ?
                                     AND id NOT IN (SELECT student_id FROM exam_students)
+                                    AND id NOT IN (SELECT student_id FROM template_students)
                                     AND id NOT IN (SELECT student_id FROM scanned_papers WHERE student_id IS NOT NULL)
                                     AND id NOT IN (SELECT student_id FROM results WHERE student_id IS NOT NULL)""", (s,)).rowcount
                        for s in listed)

@@ -300,6 +300,13 @@ def arrange(design: dict, info_position: str = "top") -> tuple[dict, list[str]]:
         notes.append("Answer blocks were merged into one block.")
 
     body = body_area(base)
+    # The student card is a full-width strip at the top; the rest shares what is left.
+    cards = [b for b in base["blocks"] if b["type"] == "student_card"]
+    for card in cards:
+        x, y, w, h = body
+        card["w"] = round(w, 2)
+        _place(card, x, y)
+        body = (x, y + card["h"] + GAP, w, h - card["h"] - GAP)
     rtl = base["header"]["direction"] == "rtl"
     best = None
     names = [n for n, _ in _candidates(info_position, body, [], [], [])]
@@ -319,7 +326,7 @@ def arrange(design: dict, info_position: str = "top") -> tuple[dict, list[str]]:
             continue
         if not _fit_sections(secs, region, BUBBLE_MAX[base["style"]["bubble_size"]]):
             continue
-        others = [b for b in blocks]
+        others = [b for b in blocks if b["type"] != "student_card"]
         flip_x = (info_position == "right") or (rtl and info_position in ("top", "bottom"))
         _transform(others, body, flip_x=flip_x, flip_y=info_position == "bottom")
         errors = [i for i in validate(d) if i["level"] == "error"]
@@ -393,8 +400,9 @@ BLOCK_TOGGLES = {
     "version": {"type": "version_grid", "versions": 2},
     "stamp_committee": {"type": "stamp", "kind": "committee"},
     "stamp_department": {"type": "stamp", "kind": "department"},
+    "student_card": {"type": "student_card"},
 }
-INFO_KEYS = ("student_name", "department", "stage", "section", "subject", "date", "signature")
+INFO_KEYS = ("student_name", "department", "stage", "section", "subject", "date", "signature", "hall", "seat")
 
 
 def element_state(design: dict) -> dict[str, bool]:

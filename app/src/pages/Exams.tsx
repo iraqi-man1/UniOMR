@@ -220,6 +220,9 @@ export function NewExamDialog({ onClose, folderId = null, folders = [] }: { onCl
   const [msg, setMsg] = useState<string>();
   const [busy, setBusy] = useState(false);
   const usable = (templates.data ?? []).filter((x) => x.error_count === 0);
+  // Students added to the sheet in the designer come along with the exam.
+  const [withRoster, setWithRoster] = useState(true);
+  const roster = usable.find((x) => x.id === form.template_id)?.roster ?? 0;
   useEffect(() => {
     if (!form.template_id && usable.length) setForm((f) => ({ ...f, template_id: usable[0].id }));
   }, [usable, form.template_id]);
@@ -228,7 +231,7 @@ export function NewExamDialog({ onClose, folderId = null, folders = [] }: { onCl
     setErrors({});
     setMsg(undefined);
     try {
-      const e = await api.exams.create(form);
+      const e = await api.exams.create({ ...form, with_roster: withRoster && roster > 0 });
       onClose();
       navigate(`/exams/${e.id}`);
     } catch (e) {
@@ -251,6 +254,7 @@ export function NewExamDialog({ onClose, folderId = null, folders = [] }: { onCl
               {usable.map((x) => <option key={x.id} value={x.id}>{x.name} · {x.question_count} / {x.max_options}</option>)}
             </Select>
           </Field>
+          {roster > 0 && <div className="sm:col-span-2"><Switch label={t("ros.withExam", { n: roster })} checked={withRoster} onChange={setWithRoster} /></div>}
           <Field label={t("ex.date")} htmlFor="ne-date"><DateInput id="ne-date" value={form.exam_date} onChange={(v) => setForm({ ...form, exam_date: v })} /></Field>
           <Field label={t("ex.code")} htmlFor="ne-code"><Input id="ne-code" dir="auto" value={form.exam_code} onChange={(e) => setForm({ ...form, exam_code: e.target.value })} /></Field>
           <Field label={t("arc.year")}>
