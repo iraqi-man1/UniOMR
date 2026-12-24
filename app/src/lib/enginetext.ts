@@ -61,6 +61,11 @@ const EXACT: Record<string, string> = {
   "Registration markers have inconsistent sizes": "أحجام مربعات الزوايا غير متناسقة. أعد مسح الورقة مستوية",
   "Could not identify the top-left (bullseye) marker": "تعذّر تحديد اتجاه الورقة من مربعات الزوايا",
   "The blank sheet has too little printed detail to align scans": "تفاصيل الورقة الفارغة قليلة ولا تكفي لمحاذاة المسوحات",
+  "Could not find the names column. Name it “Name / الاسم”.": "لم يُعثر على عمود الأسماء. اكتب في أول صف: «الاسم»",
+  "Add students to this sheet's list first": "أضف طلاباً إلى قائمة هذه الورقة أولاً",
+  "Seat numbers must be whole numbers": "أرقام المقاعد يجب أن تكون أعداداً صحيحة",
+  "At most 5000 students in one list": "الحد الأقصى 5000 طالب في القائمة",
+  "Personal sheets need a student ID grid or a QR code on the sheet": "أضف دوائر الرقم الجامعي أو رمز QR إلى الورقة حتى يُعرف صاحبها",
   // field errors
   "Required": "مطلوب", "Invalid": "غير صحيح", "Already used": "مستخدم من قبل", "Must be a number": "يجب أن يكون رقماً",
   "Name is required": "الاسم مطلوب", "University name is required": "اسم الجامعة مطلوب", "Between 1 and 4": "من 1 إلى 4",
@@ -84,6 +89,8 @@ const PATTERNS: [RegExp, string][] = [
   [/^Must be between (.+) and (.+)$/, "من $1 إلى $2"],
   [/^At most (\d+) characters$/, "الحد الأقصى $1 حرفاً"],
   [/^Use letters A–(.)$/, "استخدم الحروف من A إلى $1"],
+  [/^Not enough free codes with (\d+) digits/, "لا تكفي الأكواد المتاحة بـ$1 خانات. زد عدد خانات دوائر الرقم الجامعي"],
+  [/^The longest student number has (\d+) digits, the sheet's ID grid only (\d+)$/, "أطول رقم جامعي $1 خانة، ودوائر الورقة $2 فقط. وسّعها من المصمم"],
   [/^Duplicate of row (\d+) in this file$/, "مكرر مع الصف $1 في هذا الملف"],
 ];
 

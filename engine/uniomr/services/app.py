@@ -38,6 +38,7 @@ from .reports import ReportsMixin
 from .scanning import GridMixin, ScanningMixin
 from .students import StudentsMixin
 from .mobile import MobileMixin
+from .roster import RosterMixin, with_seats
 
 PROFILE_FIELDS = {
     "university_name": 160,
@@ -60,7 +61,7 @@ def _safe_filename(name: str) -> str:
     return safe_filename(name)
 
 
-class Services(MobileMixin, StudentsMixin, ExamsMixin, GradingMixin, CurveMixin, ScanningMixin, GridMixin, ReportsMixin, UpdatesMixin, SimilarityMixin, AnalysisMixin, RemarkCompareMixin, JobsMixin, DemoMixin):
+class Services(RosterMixin, MobileMixin, StudentsMixin, ExamsMixin, GradingMixin, CurveMixin, ScanningMixin, GridMixin, ReportsMixin, UpdatesMixin, SimilarityMixin, AnalysisMixin, RemarkCompareMixin, JobsMixin, DemoMixin):
     def __init__(self, dirs: DataDirs | None = None) -> None:
         self.dirs = (dirs or DataDirs()).ensure()
         self._backup_before_upgrade()
@@ -212,6 +213,7 @@ class Services(MobileMixin, StudentsMixin, ExamsMixin, GradingMixin, CurveMixin,
             "orientation": layout["page"]["orientation"],
             "imported": is_imported(design),
             "error_count": sum(i["level"] == "error" for i in issues),
+            "roster": self.db.scalar("SELECT COUNT(*) FROM template_students WHERE template_id = ?", (row["id"],)),
             "printed": bool(self.db.scalar("SELECT 1 FROM sheet_layouts WHERE layout_id = ?", (layout["layout_id"],))),
         }
         if with_design:
@@ -459,10 +461,16 @@ class Services(MobileMixin, StudentsMixin, ExamsMixin, GradingMixin, CurveMixin,
         layout, issues = compile_any(design)
         return {"layout": layout, "issues": issues, "design": normalize_any(design)}
 
-    def designer_preview(self, design: dict, dpi: int = 110) -> dict:
+    def designer_preview(self, design: dict, dpi: int = 110, student: dict | None = None) -> dict:
+        """``student``: draw the sheet as that student's own (name, code…)."""
         dpi = max(50, min(int(dpi), 220))
+        if student:
+            d = normalize_any(design)
+            digits = self._grid_digits(d)
+            if digits and len(str(student.get("student_number") or "")) > digits:
+                student = None  # doesn't fit the grid: the designer offers to widen it
         try:
-            png, layout, issues = render_preview_png(design, self.profile_get(include_logo=False), self._logo_path(), dpi)
+            png, layout, issues = render_preview_png(design, self.profile_get(include_logo=False), self._logo_path(), dpi, student=student)
         except SheetRenderError as exc:
             raise ServiceError("render", str(exc)) from exc
         return {"png_base64": _b64(png), "dpi": dpi, "layout": layout, "issues": issues}
@@ -581,8 +589,14 @@ class Services(MobileMixin, StudentsMixin, ExamsMixin, GradingMixin, CurveMixin,
         return cur.lastrowid
 
     def sheets_export(self, template_id: int, copies: int = 1, numbered: bool = False,
-                      out_path: str | None = None, return_data: bool = False, version: str = "") -> dict:
+                      out_path: str | None = None, return_data: bool = False, version: str = "", personal: bool = False,
+                      student_ids: list[int] | None = None, sort: str = "name", seats: dict | None = None, extra: int = 0) -> dict:
         """Generate the print-ready PDF for a template.
+
+        ``personal``: one sheet for each student of the template's list (or of
+        ``student_ids``) with the name, code and details printed; ``seats``
+        {"start", "per_hall", "hall"} numbers the seats in print order and
+        ``extra`` adds that many sheets without a name for latecomers.
 
         * ``numbered`` = False: ``copies`` identical master pages (serial 0),
           suitable for photocopying.
@@ -596,6 +610,17 @@ class Services(MobileMixin, StudentsMixin, ExamsMixin, GradingMixin, CurveMixin,
         if is_imported(json.loads(row["design_json"])):
             raise ServiceError("imported_sheet", "This is an existing sheet: print it from its original source, not from UniOMR")
         design = normalize_any(json.loads(row["design_json"]))
+        students = None
+        if personal:
+            rows = self._roster_rows(row["id"], sort, student_ids)
+            if not rows:
+                raise ServiceError("no_students", "Add students to this sheet's list first")
+            digits = self._grid_digits(design)
+            longest = max(len(r["student_number"]) for r in rows)
+            if digits and longest > digits:
+                raise ServiceError("digits", f"The longest student number has {longest} digits, the sheet's ID grid only {digits}")
+            students = [*with_seats(rows, seats), *[None] * max(0, min(int(extra or 0), 500))]
+            copies = len(students)
         copies = int(copies)
         if not 1 <= copies <= 5000:
             raise ServiceError("validation", "Copies must be between 1 and 5000")
@@ -610,7 +635,7 @@ class Services(MobileMixin, StudentsMixin, ExamsMixin, GradingMixin, CurveMixin,
             serial_start = (last or 0) + 1
         try:
             pdf, layout = render_pdf(design, self.profile_get(include_logo=False), self._logo_path(), copies, serial_start,
-                                     {"id": row["id"], "name": row["name"]}, version=str(version or ""))
+                                     {"id": row["id"], "name": row["name"]}, version=str(version or ""), students=students)
         except SheetRenderError as exc:
             raise ServiceError("render", str(exc)) from exc
         if out_path:
@@ -742,6 +767,10 @@ METHODS = {
     "templates.create": "templates_create",
     "templates.update": "templates_update",
     "templates.duplicate": "templates_duplicate",
+    "roster.get": "roster_get",
+    "roster.import": "roster_import",
+    "roster.save": "roster_save",
+    "roster.remove": "roster_remove",
     "templates.delete": "templates_delete",
     "designer.default_design": "designer_default_design",
     "designer.compile": "designer_compile",

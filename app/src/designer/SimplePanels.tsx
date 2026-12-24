@@ -26,15 +26,16 @@ export function elementState(d: Design): Record<string, boolean> {
     version: has("version_grid"),
     stamp_committee: has("stamp", "committee"),
     stamp_department: has("stamp", "department"),
+    student_card: has("student_card"),
   };
-  for (const k of ["student_name", "department", "stage", "section", "subject", "date", "signature"])
+  for (const k of ["student_name", "department", "stage", "section", "subject", "date", "signature", "hall", "seat"])
     out[`field:${k}`] = d.blocks.some((b) => b.type === "info_field" && b.key === k);
   return out;
 }
 
 const GROUPS: { title: TKey; items: string[] }[] = [
   { title: "sd.group.header", items: ["header", "logo", "university", "college", "exam_header"] },
-  { title: "sd.group.student", items: ["field:student_name", "field:department", "field:stage", "field:section", "field:subject", "field:date", "field:signature"] },
+  { title: "sd.group.student", items: ["student_card", "field:student_name", "field:department", "field:stage", "field:section", "field:subject", "field:date", "field:hall", "field:seat", "field:signature"] },
   { title: "sd.group.identify", items: ["student_id", "exam_code", "version", "qr"] },
   { title: "sd.group.other", items: ["instructions", "stamp_committee", "stamp_department", "footer"] },
 ];
@@ -57,6 +58,9 @@ export function ElementsPanel({ design, onToggle, onChange, onChangeArrange }: {
               <div className="grid grid-cols-2 gap-2">
                 <Labeled label={t("des.academicYear")}><Input dir="auto" value={design.header.academic_year} onChange={(e) => setHeader({ academic_year: e.target.value })} /></Labeled>
                 <Labeled label={t("des.examDate")}><Input dir="auto" value={design.header.exam_date} onChange={(e) => setHeader({ exam_date: e.target.value })} /></Labeled>
+                <Labeled label={t("sd.teacher")}><Input dir="auto" value={design.header.teacher ?? ""} onChange={(e) => setHeader({ teacher: e.target.value })} /></Labeled>
+                <Labeled label={t("sd.duration")}><Input dir="auto" value={design.header.duration ?? ""} onChange={(e) => setHeader({ duration: e.target.value })} /></Labeled>
+                <Labeled label={t("sd.fullMark")}><Input dir="auto" value={design.header.full_mark ?? ""} onChange={(e) => setHeader({ full_mark: e.target.value })} /></Labeled>
               </div>
             </div>
           )}
@@ -93,8 +97,24 @@ export function LookPanel({ design, onChange, onArrange, onChangeArrange }: { de
   const bubble = design.style.bubble_size === "auto" ? currentBubbleSize(design) : design.style.bubble_size;
   // Geometry-changing choices re-run auto-arrange so the sheet stays valid.
   const setBubble = (k: BubbleSize | "auto") => onChangeArrange({ ...design, style: { ...style, bubble_size: k } });
+  const ink = style.color === "custom" ? style.custom_color ?? "#1c3a75" : SHEET_COLORS[style.color ?? "ink"];
   return (
     <>
+      <Section title={t("sd.group.looks")}>
+        <div className="grid grid-cols-4 gap-2">
+          {LOOKS.map((l) => {
+            const on = Object.entries({ ...LOOK_BASE, ...l.style }).every(([k, v]) => ((style as Record<string, unknown>)[k] ?? (LOOK_DEFAULT as Record<string, unknown>)[k]) === v);
+            return (
+              <button key={l.key} type="button" aria-pressed={on} onClick={() => setStyle({ ...LOOK_BASE, ...l.style })}
+                className={cn("flex flex-col items-center gap-1 rounded-lg border p-1.5 text-xs transition-colors", on ? "border-accent ring-2 ring-accent/30" : "border-border hover:bg-surface-2")}>
+                <ThemeThumb theme={l.style.theme} color={l.style.theme === "classic" ? "#8c9099" : SHEET_COLORS[l.style.color]} zebra={"zebra" in l.style} border={"page_border" in l.style} />
+                {t(`sd.look.${l.key}`)}
+              </button>
+            );
+          })}
+        </div>
+        <p className="text-xs text-muted">{t("sd.looksHint")}</p>
+      </Section>
       <Section title={t("sd.group.language")}>
         <Segmented value={design.language} onChange={(v) => onChange({ ...design, language: v })}
           options={[{ value: "ar", label: "عربي" }, { value: "en", label: "English" }, { value: "bilingual", label: t("sd.bilingual") }]} />
@@ -128,12 +148,12 @@ export function LookPanel({ design, onChange, onArrange, onChangeArrange }: { de
       <Section title={t("sd.group.look")}>
         <Row label={t("sd.theme")}>
           <div role="radiogroup" className="grid grid-cols-3 gap-2">
-            {(["classic", "modern", "elegant", "minimal", "bold"] as SheetTheme[]).map((th) => (
+            {(["classic", "modern", "elegant", "minimal", "bold", "soft", "corners", "ribbon"] as SheetTheme[]).map((th) => (
               <button key={th} type="button" role="radio" aria-checked={(style.theme ?? "classic") === th}
                 onClick={() => setStyle({ theme: th, ...(th !== "classic" && (style.color ?? "ink") === "ink" ? { color: "navy" as SheetColor } : {}) })}
                 className={cn("flex flex-col items-center gap-1 rounded-lg border p-1.5 text-xs transition-colors",
                   (style.theme ?? "classic") === th ? "border-accent ring-2 ring-accent/30" : "border-border hover:bg-surface-2")}>
-                <ThemeThumb theme={th} color={th === "classic" ? "#8c9099" : SHEET_COLORS[style.color && style.color !== "ink" ? style.color : "navy"]} />
+                <ThemeThumb theme={th} color={th === "classic" ? "#8c9099" : style.color && style.color !== "ink" ? ink : SHEET_COLORS.navy} />
                 {t(`sd.theme.${th}` as TKey)}
               </button>
             ))}
@@ -148,6 +168,11 @@ export function LookPanel({ design, onChange, onArrange, onChangeArrange }: { de
                   className={cn("size-7 rounded-full ring-offset-2 ring-offset-surface transition-shadow", (style.color ?? "ink") === c ? "ring-2 ring-accent" : "hover:ring-2 hover:ring-border-strong")}
                   style={{ background: SHEET_COLORS[c] }} />
               ))}
+              <label title={t("sd.color.custom")} className={cn("relative size-7 cursor-pointer overflow-hidden rounded-full ring-offset-2 ring-offset-surface focus-within:ring-2 focus-within:ring-accent", style.color === "custom" ? "ring-2 ring-accent" : "hover:ring-2 hover:ring-border-strong")}
+                style={{ background: style.color === "custom" ? ink : "conic-gradient(#c0392b, #b7950b, #1e8449, #117a65, #1f618d, #6c3483, #c0392b)" }}>
+                <input type="color" className="absolute inset-0 size-full cursor-pointer opacity-0" aria-label={t("sd.color.custom")} value={style.custom_color ?? "#1c3a75"}
+                  onChange={(e) => setStyle({ color: "custom", custom_color: e.target.value })} />
+              </label>
             </div>
           </Row>
         )}
@@ -166,15 +191,50 @@ export function LookPanel({ design, onChange, onArrange, onChangeArrange }: { de
         </Row>
         <Switch label={t("sd.rounded")} checked={style.rounded} onChange={(v) => setStyle({ rounded: v })} />
       </Section>
+      <Section title={t("sd.group.reading")}>
+        <Switch label={t("sd.zebra")} checked={!!style.zebra} onChange={(v) => setStyle({ zebra: v })} />
+        <Row label={t("sd.rowGroups")}>
+          <Segmented value={String(style.row_groups ?? 0) as "0" | "5" | "10"} onChange={(v) => setStyle({ row_groups: Number(v) as 0 | 5 | 10 })}
+            options={[{ value: "0", label: t("sd.noneOpt") }, { value: "5", label: "5" }, { value: "10", label: "10" }]} />
+        </Row>
+      </Section>
+      <Section title={t("sd.group.decor")}>
+        <Row label={t("sd.pageBorder")}>
+          <Segmented value={style.page_border ?? "none"} onChange={(v) => setStyle({ page_border: v })}
+            options={[{ value: "none", label: t("sd.noneOpt") }, { value: "line", label: t("sd.border.line") }, { value: "double", label: t("sd.border.double") }]} />
+        </Row>
+        <Row label={t("sd.watermark")}>
+          <Segmented value={style.watermark ?? "none"} onChange={(v) => setStyle({ watermark: v })}
+            options={[{ value: "none", label: t("sd.noneOpt") }, { value: "text", label: t("sd.wm.text") }, { value: "logo", label: t("sd.wm.logo") }]} />
+        </Row>
+        {style.watermark === "text" && <Input dir="auto" maxLength={40} aria-label={t("sd.wm.text")} placeholder={t("sd.wm.placeholder")} value={style.watermark_text ?? ""} onChange={(e) => setStyle({ watermark_text: e.target.value })} />}
+        <p className="text-xs text-muted">{t("sd.decorHint")}</p>
+      </Section>
     </>
   );
 }
 
+/** Ready-made looks: each sets every appearance option, so one replaces another. */
+const LOOK_DEFAULT = { theme: "classic", color: "ink", frames: true, frame_width: "normal", rounded: true, zebra: false, row_groups: 0, page_border: "none" } as const;
+const LOOK_BASE = { ...LOOK_DEFAULT };
+const LOOKS = [
+  { key: "official", style: { theme: "classic", color: "ink" } },
+  { key: "university", style: { theme: "elegant", color: "navy", page_border: "double" } },
+  { key: "calm", style: { theme: "soft", color: "teal", zebra: true } },
+  { key: "ribbon", style: { theme: "ribbon", color: "maroon", row_groups: 5 } },
+  { key: "ministry", style: { theme: "bold", color: "green", rounded: false, page_border: "line" } },
+  { key: "light", style: { theme: "minimal", color: "navy", row_groups: 5 } },
+  { key: "corners", style: { theme: "corners", color: "purple", zebra: true } },
+  { key: "gold", style: { theme: "modern", color: "gold", zebra: true, page_border: "line" } },
+] as const;
+
 /** A tiny drawing of a sheet in the given look. */
-function ThemeThumb({ theme, color }: { theme: SheetTheme; color: string }) {
+function ThemeThumb({ theme, color, zebra, border }: { theme: SheetTheme; color: string; zebra?: boolean; border?: boolean }) {
   const band = theme === "modern" || theme === "bold";
   const box = (x: number, y: number, w: number, h: number) => theme === "minimal"
     ? <g><line x1={x} y1={y + h} x2={x + w} y2={y + h} stroke={color} strokeWidth="0.8" /><line x1={x} y1={y} x2={x + 6} y2={y} stroke={color} strokeWidth="1.6" /></g>
+    : theme === "soft" ? <rect x={x} y={y} width={w} height={h} rx="2.5" fill={color} opacity="0.12" />
+    : theme === "corners" ? <path d={`M${x} ${y + 4}v-4h4M${x + w - 4} ${y}h4v4M${x + w} ${y + h - 4}v4h-4M${x + 4} ${y + h}h-4v-4`} fill="none" stroke={color} strokeWidth="1" />
     : <g><rect x={x} y={y} width={w} height={h} rx={theme === "modern" ? 2.5 : 1.2} fill="none" stroke={color} strokeWidth={theme === "bold" ? 1.6 : 0.8} />
       {theme === "elegant" && <rect x={x + 1.2} y={y + 1.2} width={w - 2.4} height={h - 2.4} rx="0.6" fill="none" stroke={color} strokeWidth="0.4" />}</g>;
   return (
@@ -183,7 +243,10 @@ function ThemeThumb({ theme, color }: { theme: SheetTheme; color: string }) {
       <rect x="15" y="6.5" width="18" height="2" rx="1" fill={theme === "classic" ? "#333" : color} />
       <rect x="18" y="10.5" width="12" height="1.4" rx="0.7" fill="#999" />
       <line x1="5" y1="17" x2="43" y2="17" stroke={theme === "classic" ? "#bbb" : color} strokeWidth={theme === "bold" ? 1.8 : 0.7} />
+      {border && <rect x="1.5" y="1.5" width="45" height="57" fill="none" stroke={color} strokeWidth="0.7" />}
       {box(5, 21, 24, 34)}{box(32, 21, 11, 16)}
+      {theme === "ribbon" && <g fill={color}><rect x="5.6" y="21.6" width="22.8" height="2.4" /><rect x="32.6" y="21.6" width="9.8" height="2.4" /></g>}
+      {zebra && [1, 3, 5].map((i) => <rect key={i} x="6" y={23.5 + i * 5} width="22" height="5" fill={color} opacity="0.16" />)}
       {[0, 1, 2, 3, 4, 5].map((i) => [0, 1, 2, 3].map((j) => <circle key={`${i}${j}`} cx={10 + j * 4.6} cy={26 + i * 5} r="1.5" fill="none" stroke="#333" strokeWidth="0.5" />))}
     </svg>
   );

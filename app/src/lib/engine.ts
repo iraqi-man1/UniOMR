@@ -6,7 +6,7 @@
 import type {
   AnswerGridData, GridRow, KeyRead,
   Calibration, Exam, FileOut, ImportSummary, KeyData, KeyPolicy, OmrParams, PaperDetail, PaperRow, QuestionStat,
-  ResultRow, ResultSummary, Curve, CurvePreview, KeySuspect, Student, StudentFacets, StudentResult,
+  ResultRow, ResultSummary, Curve, CurvePreview, KeySuspect, Roster, RosterImport, Student, StudentFacets, StudentResult,
   BackupFile, DashboardStats, Design, ExportResult, Issue, Layout, LogEntry, Profile,
   SelfTestResult, SystemInfo, Template, TemplateSummary, SimilarityResult, GroupsResult, ExamFolder, RemarkComparison,
 } from "./types";
@@ -56,6 +56,9 @@ export async function restartEngine(): Promise<void> {
   await invoke("engine_restart");
 }
 
+/** Where a student list comes from: a file (path in the desktop app) or pasted text. */
+export type RosterSource = { filename: string; data_base64: string } | { path: string } | { text: string };
+
 export const api = {
   systemInfo: () => call<SystemInfo>("system.info"),
   dashboard: () => call<DashboardStats>("dashboard.stats"),
@@ -80,7 +83,7 @@ export const api = {
   },
   designer: {
     compile: (design: Design) => call<{ layout: Layout; issues: Issue[]; design: Design }>("designer.compile", { design }),
-    preview: (design: Design, dpi: number) => call<{ png_base64: string; dpi: number; layout: Layout; issues: Issue[] }>("designer.preview", { design, dpi }),
+    preview: (design: Design, dpi: number, student?: Student) => call<{ png_base64: string; dpi: number; layout: Layout; issues: Issue[] }>("designer.preview", { design, dpi, student }),
     arrange: (design: Design, position: string) => call<{ design: Design; notes: string[] }>("designer.arrange", { design, position }),
     addBlock: (design: Design, block_type: string, attrs: Record<string, unknown> = {}) => call<Design>("designer.add_block", { design, block_type, attrs }),
     selfTest: (design: Design) => call<SelfTestResult>("designer.self_test", { design }),
@@ -89,8 +92,15 @@ export const api = {
       call<{ detected: { rows: number; cols: number; radius: number } | null; patch: Record<string, unknown> }>("designer.detect_region", { design, region_id }),
   },
   sheets: {
-    export: (p: { template_id: number; copies: number; numbered: boolean; out_path?: string; return_data?: boolean; version?: string }) =>
+    export: (p: { template_id: number; copies: number; numbered: boolean; out_path?: string; return_data?: boolean; version?: string;
+      personal?: boolean; student_ids?: number[]; sort?: string; seats?: { start: number; per_hall: number; hall: string }; extra?: number }) =>
       call<ExportResult>("sheets.export", p),
+  },
+  roster: {
+    get: (template_id: number) => call<Roster>("roster.get", { template_id }),
+    import: (template_id: number, source: RosterSource, mode: "preview" | "commit") => call<RosterImport>("roster.import", { template_id, ...source, mode }),
+    save: (template_id: number, student: Partial<Student>) => call<Roster>("roster.save", { template_id, student }),
+    remove: (template_id: number, student_ids?: number[]) => call<Roster>("roster.remove", { template_id, student_ids }),
   },
   backup: {
     create: (dest_path?: string) => call<{ path: string; bytes: number }>("backup.create", dest_path ? { dest_path } : {}),

@@ -1,7 +1,7 @@
 import { FileImage } from "lucide-react";
 import { navigate } from "@/lib/router";
 import {
-  ArrowDownToLine, ArrowLeftToLine, ArrowRightToLine, ArrowUpToLine, BookOpen, CheckCircle2, Eye, FileDown, Grid3x3, Hash,
+  ArrowDownToLine, ArrowLeftToLine, ArrowRightToLine, ArrowUpToLine, BookOpen, CheckCircle2, Eye, FileDown, Grid3x3, Hash, IdCard,
   Layers, LayoutGrid, Maximize, Minus, Plus, QrCode, Redo2, ShieldCheck, Stamp, TextCursorInput, Type, Undo2, XCircle,
 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -15,7 +15,7 @@ import { api, call } from "@/lib/engine";
 import { useHistory } from "@/lib/history";
 import { useFlushOnLeave } from "@/lib/guard";
 import { useI18n, type TKey } from "@/lib/i18n";
-import type { Block, Design, Issue, Layout, SelfTestResult, Template } from "@/lib/types";
+import type { Block, Design, Issue, Layout, SelfTestResult, Student, Template } from "@/lib/types";
 import { useAsync } from "@/lib/useAsync";
 import { cn, formatDate } from "@/lib/utils";
 import { Canvas, PX_PER_MM } from "./Canvas";
@@ -23,6 +23,7 @@ import { ExportDialog } from "./ExportDialog";
 import { Menu } from "./Menu";
 import { BlockList, Inspector, IssuesList, PageSettings } from "./Panels";
 import { ElementsPanel, LookPanel } from "./SimplePanels";
+import { PersonalPrintDialog, StudentsPanel, StudentStepper } from "./StudentsPanel";
 import { DesignGuideDialog, FilledPreviewDialog } from "./DesignHelp";
 import { ArrangeBar, type AlignMode } from "./ArrangeBar";
 import { useZoomPan } from "./useZoomPan";
@@ -107,10 +108,21 @@ function DesignerLoaded({ tpl, toast }: { tpl: Template; toast: ReturnType<typeo
   const [exportOpen, setExportOpen] = useState(false);
   const [check, setCheck] = useState<{ running: boolean; result?: SelfTestResult; error?: string }>();
   const scrollRef = useRef<HTMLDivElement>(null);
-  const [tab, setTab] = useState<"elements" | "look" | "block" | "advanced">("elements");
+  const [tab, setTab] = useState<"elements" | "look" | "students" | "block" | "advanced">("elements");
   const [showIssues, setShowIssues] = useState(false);
   const [filledOpen, setFilledOpen] = useState(false);
   const [guideOpen, setGuideOpen] = useState(false);
+  // The sheet's students: with one chosen, the page is drawn as that student's own.
+  const [students, setStudents] = useState<Student[]>([]);
+  const [studentId, setStudentId] = useState<number>();
+  const [picked, setPicked] = useState<Set<number>>(new Set());
+  const [personalOpen, setPersonalOpen] = useState(false);
+  const student = students.find((s) => s.id === studentId);
+  useEffect(() => {
+    let alive = true;
+    api.roster.get(tpl.id).then((r) => alive && setStudents(r.students)).catch((e) => toast("error", (e as Error).message));
+    return () => { alive = false; };
+  }, [tpl.id, toast]);
   // Selecting something on the page opens its settings.
   useEffect(() => {
     if (selected) setTab("block");
@@ -126,7 +138,7 @@ function DesignerLoaded({ tpl, toast }: { tpl: Template; toast: ReturnType<typeo
     const dpi = Math.min(200, Math.round(110 * Math.max(1, zoom) * Math.min(window.devicePixelRatio || 1, 1.5)));
     const h = setTimeout(async () => {
       try {
-        const r = await api.designer.preview(design, dpi);
+        const r = await api.designer.preview(design, dpi, student);
         if (alive) setPreview({ png: r.png_base64, layout: r.layout, issues: r.issues });
       } catch (e) {
         if (alive) toast("error", e instanceof Error ? e.message : String(e));
@@ -139,7 +151,7 @@ function DesignerLoaded({ tpl, toast }: { tpl: Template; toast: ReturnType<typeo
       alive = false;
       clearTimeout(h);
     };
-  }, [design, zoom, toast]);
+  }, [design, zoom, student, toast]);
 
   // ---------------------------------------------------------------- autosave
   useEffect(() => {
@@ -384,6 +396,8 @@ function DesignerLoaded({ tpl, toast }: { tpl: Template; toast: ReturnType<typeo
 
   const issues = preview?.issues ?? [];
   const errors = issues.filter((i) => i.level === "error").length;
+  const vBlock = design.blocks.find((b) => b.type === "version_grid");
+  const versions = vBlock?.type === "version_grid" ? "ABCD".slice(0, vBlock.versions).split("") : [];
   const selBlock = design.blocks.find((b) => b.id === selected);
 
   return (
@@ -434,6 +448,7 @@ function DesignerLoaded({ tpl, toast }: { tpl: Template; toast: ReturnType<typeo
             { key: "text", label: t("des.block.text"), icon: <Type />, onSelect: () => addBlock("text", { text: "" }) },
             { key: "version", label: t("des.block.version_grid"), icon: <Layers />, onSelect: () => addBlock("version_grid") },
             { key: "stamp", label: t("des.block.stamp"), icon: <Stamp />, onSelect: () => addBlock("stamp", { kind: "committee" }) },
+            { key: "card", label: t("des.block.student_card"), icon: <IdCard />, onSelect: () => toggle("student_card", true) },
           ]}
         />
         <div className="mx-1 h-5 w-px bg-border" />
@@ -451,10 +466,11 @@ function DesignerLoaded({ tpl, toast }: { tpl: Template; toast: ReturnType<typeo
       <div className="flex min-h-0 flex-1">
         <aside className="flex w-[360px] shrink-0 flex-col border-e border-border bg-surface">
           <div className="border-b border-border p-3">
-            <Segmented className="w-full" value={tab} onChange={setTab}
+            <Segmented className="w-full [&>button]:gap-1 [&>button]:px-1" value={tab} onChange={setTab}
               options={[
                 { value: "elements", label: t("sd.tab.elements") },
                 { value: "look", label: t("sd.tab.look") },
+                { value: "students", label: t("sd.tab.students") },
                 { value: "block", label: t("sd.tab.block") },
                 { value: "advanced", label: t("sd.tab.advanced") },
               ]} />
@@ -462,6 +478,11 @@ function DesignerLoaded({ tpl, toast }: { tpl: Template; toast: ReturnType<typeo
           <div className="min-h-0 flex-1 overflow-y-auto">
             {tab === "elements" && <ElementsPanel design={design} onToggle={toggle} onChange={hist.set} onChangeArrange={arrangeDesign} />}
             {tab === "look" && <LookPanel design={design} onChange={hist.set} onArrange={arrange} onChangeArrange={arrangeDesign} />}
+            {tab === "students" && (
+              <StudentsPanel templateId={tpl.id} design={design} students={students} onStudents={setStudents} current={studentId} onCurrent={setStudentId}
+                picked={picked} onPicked={setPicked} onToggle={toggle} onPrint={() => setPersonalOpen(true)} canPrint={!errors && save === "saved"}
+                onDigits={(n) => void arrangeDesign({ ...design, blocks: design.blocks.map((b) => (b.type === "id_grid" && b.kind === "student_id" ? { ...b, digits: n } : b)) })} />
+            )}
             {tab === "block" && selection.length > 0 && (
               <ArrangeBar count={selection.length} locked={design.blocks.filter((b) => selection.includes(b.id)).every((b) => b.locked)}
                 canSize={design.blocks.filter((b) => selection.includes(b.id) && "w" in b).length > 1}
@@ -494,6 +515,11 @@ function DesignerLoaded({ tpl, toast }: { tpl: Template; toast: ReturnType<typeo
         <div ref={scrollRef} className="designer-desk flex min-w-0 flex-1 overflow-auto" onPointerDown={(e) => e.target === e.currentTarget && setSelected(undefined)}>
           <Canvas design={design} layout={preview?.layout} png={preview?.png} issues={issues} zoom={zoom} selection={selection} rendering={rendering} onSelect={setSelected} onChangeBlock={changeBlock} onMoveGroup={moveGroup} sameSizeLabel={{ w: t("sd.sameW"), h: t("sd.sameH") }} />
         </div>
+        {student && (
+          <div className="pointer-events-none absolute inset-x-0 top-4 flex justify-center">
+            <StudentStepper students={students} current={student.id} onCurrent={setStudentId} />
+          </div>
+        )}
         {/* Layout check: hidden until asked for. */}
         <div className="pointer-events-none absolute bottom-4 end-5 flex flex-col items-end gap-2">
           {showIssues && (
@@ -521,7 +547,8 @@ function DesignerLoaded({ tpl, toast }: { tpl: Template; toast: ReturnType<typeo
       <FilledPreviewDialog design={design} open={filledOpen} onClose={() => setFilledOpen(false)} />
       <DesignGuideDialog open={guideOpen} onClose={() => setGuideOpen(false)} />
       <ExportDialog open={exportOpen} templateId={tpl.id} templateName={name} onClose={() => setExportOpen(false)}
-        versions={(() => { const v = design.blocks.find((b) => b.type === "version_grid"); return v && v.type === "version_grid" ? "ABCD".slice(0, v.versions).split("") : []; })()} />
+        versions={versions} />
+      {personalOpen && <PersonalPrintDialog templateId={tpl.id} templateName={name} design={design} students={students} picked={picked} versions={versions} onClose={() => setPersonalOpen(false)} />}
       <Dialog open={!!check} onClose={() => setCheck(undefined)} title={t("des.check")} footer={<Button onClick={() => setCheck(undefined)}>{t("common.close")}</Button>}>
         {check?.running && <div className="flex items-center gap-3 py-6 text-sm text-muted"><Spinner />{t("des.checkRunning")}</div>}
         {check?.error && <p className="text-sm text-danger">{check.error}</p>}

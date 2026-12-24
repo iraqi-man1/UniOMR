@@ -14,6 +14,7 @@ page, x to the right and y downwards.
 from __future__ import annotations
 
 import copy
+import re
 import uuid
 from typing import Any
 
@@ -21,7 +22,7 @@ DESIGN_VERSION = 1
 
 PAGE_SIZES_MM = {"A4": (210.0, 297.0)}
 
-BLOCK_TYPES = ("info_field", "answers", "id_grid", "qr", "text", "version_grid", "stamp")
+BLOCK_TYPES = ("info_field", "answers", "id_grid", "qr", "text", "version_grid", "stamp", "student_card")
 
 VERSION_LETTERS = "ABCD"
 
@@ -54,6 +55,8 @@ INFO_FIELD_LABELS: dict[str, tuple[str, str]] = {
     "date": ("Date", "التاريخ"),
     "subject": ("Subject", "المادة"),
     "signature": ("Signature", "التوقيع"),
+    "hall": ("Exam Hall", "القاعة"),
+    "seat": ("Seat No.", "رقم المقعد"),
     "custom": ("Field", "حقل"),
 }
 
@@ -106,8 +109,24 @@ def _str(value: Any, default: str = "", max_len: int = 400) -> str:
     return str(value)[:max_len]
 
 
-def _choice(value: Any, options: tuple[str, ...], default: str) -> str:
+def _choice(value: Any, options: tuple, default: Any) -> Any:
     return value if value in options else default
+
+
+def _hex(value: Any) -> str:
+    v = str(value or "").lower()
+    return v if re.fullmatch(r"#[0-9a-f]{6}", v) else "#1c3a75"
+
+
+def sheet_color(style: dict) -> tuple[float, float, float]:
+    """The look's colour, 0..1. A colour the user mixed is darkened as far as
+    needed to stay readable on a black-and-white printer."""
+    if style["color"] != "custom":
+        return SHEET_COLORS[style["color"]]
+    rgb = [int(style["custom_color"][i : i + 2], 16) / 255 for i in (1, 3, 5)]
+    lum = 0.299 * rgb[0] + 0.587 * rgb[1] + 0.114 * rgb[2]
+    k = min(1.0, 0.4 / lum) if lum else 1.0
+    return tuple(c * k for c in rgb)  # type: ignore[return-value]
 
 
 def page_size(design: dict) -> tuple[float, float]:
@@ -183,6 +202,10 @@ def normalize_block(b: dict) -> dict | None:
             w=_num(b.get("w"), 40, 20, 120),
             h=_num(b.get("h"), 30, 15, 80),
         )
+    elif t == "student_card":
+        # Printed with the student's details on a personal sheet; lines to fill in otherwise.
+        out.update(w=_num(b.get("w"), 180, 60, 270), h=_num(b.get("h"), 22, 16, 50),
+                   barcode=_bool(b.get("barcode"), True), photo=_bool(b.get("photo"), False))
     elif t == "qr":
         out.update(size=_num(b.get("size"), 20, 12, 60), show_serial=_bool(b.get("show_serial"), True))
     elif t == "text":
@@ -226,6 +249,9 @@ def normalize_design(d: dict | None) -> dict:
             "exam_title": _str(header.get("exam_title"), "", 160),
             "academic_year": _str(header.get("academic_year"), "", 40),
             "exam_date": _str(header.get("exam_date"), "", 40),
+            "teacher": _str(header.get("teacher"), "", 80),
+            "duration": _str(header.get("duration"), "", 40),
+            "full_mark": _str(header.get("full_mark"), "", 20),
             "direction": _choice(header.get("direction"), ("rtl", "ltr"), "rtl"),
             "text_align": _choice(header.get("text_align"), ("center", "start", "end"), "center"),
         },
@@ -246,7 +272,14 @@ def normalize_design(d: dict | None) -> dict:
             # Overall look and its colour (frames, titles, header). Bubbles and
             # registration marks always stay black, so reading is unaffected.
             "theme": _choice(style.get("theme"), SHEET_THEMES, "classic"),
-            "color": _choice(style.get("color"), tuple(SHEET_COLORS), "ink"),
+            "color": _choice(style.get("color"), (*SHEET_COLORS, "custom"), "ink"),
+            "custom_color": _hex(style.get("custom_color")),
+            # Reading aids: light bands under every second row, a rule every n rows.
+            "zebra": _bool(style.get("zebra"), False),
+            "row_groups": _choice(style.get("row_groups"), (0, 5, 10), 0),
+            "page_border": _choice(style.get("page_border"), ("none", "line", "double"), "none"),
+            "watermark": _choice(style.get("watermark"), ("none", "text", "logo"), "none"),
+            "watermark_text": _str(style.get("watermark_text"), "", 40),
         },
         # Last auto-arrange position, reused when elements are switched on/off.
         "preset": _choice(d.get("preset"), ("top", "bottom", "left", "right"), "top"),
@@ -308,7 +341,7 @@ def version_title(language: str) -> str:
 
 
 FRAME_WIDTHS = {"thin": 0.35, "normal": 0.6, "thick": 1.1}
-SHEET_THEMES = ("classic", "modern", "elegant", "minimal", "bold")
+SHEET_THEMES = ("classic", "modern", "elegant", "minimal", "bold", "soft", "corners", "ribbon")
 # RGB 0..1. Dark enough to print well in grey on a black-and-white printer.
 SHEET_COLORS = {
     "ink": (0.12, 0.12, 0.14),

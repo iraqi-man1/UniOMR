@@ -1,4 +1,4 @@
-import { Grid3x3, Hash, Layers, QrCode, Stamp, TextCursorInput, Type } from "lucide-react";
+import { Grid3x3, Hash, IdCard, Layers, QrCode, Stamp, TextCursorInput, Type } from "lucide-react";
 import type { Block, BlockType } from "@/lib/types";
 import type { TKey } from "@/lib/i18n";
 
@@ -10,6 +10,7 @@ export const BLOCK_ICON: Record<BlockType, typeof Grid3x3> = {
   text: Type,
   version_grid: Layers,
   stamp: Stamp,
+  student_card: IdCard,
 };
 
 export const blockTypeLabel = (t: BlockType) => `des.block.${t}` as TKey;
@@ -23,4 +24,4 @@ export function blockTitle(b: Block, t: (k: TKey) => string): string {
 }
 
 /** Whether the block's width/height are user-resizable (others are derived). */
-export const isResizable = (b: Block) => b.type === "info_field" || b.type === "text" || b.type === "stamp";
+export const isResizable = (b: Block) => b.type === "info_field" || b.type === "text" || b.type === "stamp" || b.type === "student_card";

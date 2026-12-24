@@ -272,6 +272,12 @@ class ScanningMixin:
         serial = (result["qr"] or {}).get("serial") or None
         sid_read = result["ids"].get("student_id", {})
         number = sid_read.get("value") if sid_read.get("complete") else None
+        # A personal sheet names its student in the QR code, which is checked by
+        # its own error correction: surer than bubbles someone may have marked over.
+        printed = (result["qr"] or {}).get("student")
+        if printed and number and printed.lstrip("0") != number.lstrip("0"):
+            flags.append("student_id_conflict")  # somebody else's sheet? a person decides
+        number = printed or number
         student = self._match_student(number, exam["id"]) if number else None
         # Answer-key group: the version bubbled on the sheet, the student's
         # stage, or the shift chosen at import; kept from an earlier manual
@@ -292,7 +298,7 @@ class ScanningMixin:
             # The page did not line up well with the sheet: every answer may be
             # off by a bubble, so a person has to look at this sheet itself.
             flags.append("check_alignment")
-        if sid_read:  # the layout has a student-ID grid
+        if sid_read or number:  # the sheet says who the student is
             if not number:
                 flags.append("student_id_unreadable")
             elif student is None:
@@ -315,7 +321,7 @@ class ScanningMixin:
                        student_id = ?, alignment_error_mm = ?, error_message = NULL, diagnostics_json = ?, processed_at = ?, reviewed_at = NULL,
                        exam_version = ?, version_read = ?
                    WHERE id = ?""",
-                (exam["layout_ref"], serial, sid_read.get("value"), student["id"] if student else None, result["alignment_error_mm"],
+                (exam["layout_ref"], serial, number or sid_read.get("value"), student["id"] if student else None, result["alignment_error_mm"],
                  json.dumps({k: result[k] for k in ("rotation", "alignment_error_mm", "block_offsets_mm", "skew_residual_mm", "markers", "qr", "warnings")}
                             | {"ids": {k: {kk: v[kk] for kk in ("value", "complete", "flags", "confidence")} for k, v in result["ids"].items()},
                                "version": result.get("version"), "calibration": result.get("calibration"),
