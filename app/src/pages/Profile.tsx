@@ -73,22 +73,25 @@ export function ProfilePage() {
   }, [data]);
   const setLogoState = (p: Profile) => setData((d) => (d ? { ...d, has_logo: p.has_logo, logo_data_url: p.logo_data_url } : p));
 
+  // Follows the typing (a moment after it stops); nothing is saved by it.
+  const typed = JSON.stringify(FIELDS.map((f) => form[f.key] ?? ""));
+  const base = useRef<Promise<Design>>(undefined);
   useEffect(() => {
+    if (!loaded.current) return;
     let alive = true;
-    (async () => {
+    const h = window.setTimeout(async () => {
       try {
-        const d = await call<Design>("designer.default_design", { question_count: 10, options: 4 });
+        base.current ??= call<Design>("designer.default_design", { question_count: 10, options: 4 });
+        const d = structuredClone(await base.current);
         d.header.exam_title = d.header.exam_title || "—";
-        const p = await api.designer.preview(d, 100);
+        const p = await api.designer.preview(d, 150, undefined, form);
         if (alive) setPreview(p.png_base64);
       } catch {
-        /* preview is optional */
+        base.current = undefined; // preview is optional
       }
-    })();
-    return () => {
-      alive = false;
-    };
-  }, [previewTick]);
+    }, preview ? 350 : 0);
+    return () => { alive = false; window.clearTimeout(h); };
+  }, [previewTick, typed, data != null]);
 
   if (error) return <ErrorPanel error={error} onRetry={reload} />;
   if (loading || !data) return <PageSkeleton stats={0} rows={7} />;
@@ -130,7 +133,16 @@ export function ProfilePage() {
         subtitle={t("profile.subtitle")}
         actions={<Button variant="primary" onClick={save} disabled={saving || !dirty}>{saving ? <Spinner /> : <Save />}{t("common.save")}</Button>}
       />
-      <div className="grid gap-6 lg:grid-cols-[1fr_340px]">
+      {/* What all of this is for: the top of the printed sheet, as it is typed. */}
+      <Card className="mb-6 overflow-hidden">
+        <CardHeader title={t("profile.preview")} description={t("profile.previewHint")} />
+        <div className="bg-canvas p-4">
+          <div className="mx-auto max-w-[920px] overflow-hidden rounded-sm bg-white shadow" style={{ aspectRatio: "210 / 52" }}>
+            {preview ? <img src={`data:image/png;base64,${preview}`} alt={t("profile.preview")} className="w-full" /> : <div className="flex h-full items-center justify-center text-neutral-500"><Spinner /></div>}
+          </div>
+        </div>
+      </Card>
+      <div className="grid items-start gap-6 lg:grid-cols-[1fr_340px]">
         <Card>
           <CardHeader title={t("profile.identity")} />
           <form className="grid gap-4 p-5 sm:grid-cols-2" onSubmit={(e) => { e.preventDefault(); void save(); }}>
@@ -167,18 +179,6 @@ export function ProfilePage() {
                   </Button>
                 )}
               </div>
-            </div>
-          </Card>
-          <Card className="overflow-hidden">
-            <CardHeader title={t("profile.preview")} />
-            <div className="bg-canvas p-3">
-              {preview ? (
-                <div className="overflow-hidden rounded-sm bg-white shadow" style={{ aspectRatio: "210 / 52" }}>
-                  <img src={`data:image/png;base64,${preview}`} alt="" className="w-full" />
-                </div>
-              ) : (
-                <div className="flex h-24 items-center justify-center text-muted"><Spinner /></div>
-              )}
             </div>
           </Card>
         </div>

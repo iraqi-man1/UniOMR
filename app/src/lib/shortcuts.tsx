@@ -42,6 +42,17 @@ export const ACTIONS: ShortcutAction[] = [
   { id: "students.search", scope: "students", label: "sk.search", keys: "/" },
 ];
 
+/** Open a page, then press one of its buttons (by its `data-shortcut`) as
+ *  soon as it is there and enabled. */
+export function openAndPress(path: string, action: string) {
+  navigate(path);
+  let n = 0;
+  const h = window.setInterval(() => {
+    const el = document.querySelector<HTMLElement>(`[data-shortcut="${action}"]:not(:disabled)`);
+    if (el || ++n > 40) { window.clearInterval(h); el?.click(); }
+  }, 75);
+}
+
 /** The page's scope from the route. */
 export function scopeOf(route: string[]): Scope | null {
   const [p, a, b] = route;

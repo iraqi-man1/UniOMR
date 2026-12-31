@@ -29,6 +29,26 @@ A choice is made as on paper: the bubble of the chosen option is shaded
 (`Segmented`, `.u-bubble`). An exam's progress is a row of four bubbles
 (`ExamSteps`). Use a bubble only for "one of these" or "this step is done".
 
+## Pages
+
+- A page about one exam has the exam's name as its title; the page is the line
+  under it (`ExamHeader`). Opened without an exam, it goes to the last one used.
+- One main (filled) button at a time: the next step. The rest are outlined.
+- A finished set-up step folds to one line (`StepStrip`), so the work itself is
+  on the first screen.
+- A counter over a list is also its filter: press it to see only what it counts.
+- Settings of a view go in a small panel behind one button (`Popover`), not in
+  a row of switches above the data.
+- Every delete has a visible button; the right-click menu is only a shortcut.
+  Papers and the answer key can be undone.
+- A card with nothing to show is not drawn.
+
+## Words
+
+Arabic in the app is simple formal Arabic (no dialect), one term per thing:
+الهاتف، الحاسوب، الدوام، التظليل، المفتاح. "مسح" means scanning, so removing
+something is always "حذف".
+
 ## The dock
 
 At the bottom, the navigation is a macOS-style dock (`shell/Dock.tsx`): neutral

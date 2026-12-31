@@ -91,7 +91,10 @@ export function usePinned() {
     window.addEventListener("hashchange", read);
     return () => { alive = false; window.removeEventListener("hashchange", read); };
   }, [prefs.pinLast, lastExam]);
-  return lastExam && name ? { id: lastExam, name } : null;
+  // On that exam's own pages its name is the page title: no pin beside it.
+  const [page, id] = window.location.hash.replace(/^#\/?/, "").split("?")[0].split("/");
+  const here = ["exams", "scan", "results", "reports"].includes(page) && Number(id) === lastExam;
+  return lastExam && name && !here ? { id: lastExam, name } : null;
 }
 
 // --------------------------------------------------------------- arranging

@@ -1,4 +1,4 @@
-import { Calculator, RotateCcw } from "lucide-react";
+import { BarChart3, Calculator, RotateCcw, ScanLine } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { useCelebrate } from "@/components/ui/celebrate";
@@ -6,6 +6,7 @@ import { Dialog } from "@/components/ui/dialog";
 import { Card, Spinner } from "@/components/ui/misc";
 import { useToast } from "@/components/ui/toast";
 import { api } from "@/lib/engine";
+import { navigate } from "@/lib/router";
 import { useI18n } from "@/lib/i18n";
 import type { Exam, PaperRow } from "@/lib/types";
 import { cn, formatDate } from "@/lib/utils";
@@ -53,25 +54,32 @@ export function GradeBar({ exam, rows, busy, onGraded }: { exam: Exam; rows: Pap
     else void grade(true);
   };
 
+  // One main button at a time: check what needs it, then grade, then results.
+  const firstReview = rows.find((r) => r.status === "needs_review");
+  const next = review ? "review" : graded && read ? "results" : "grade";
   return (
-    <Card className={cn("u-scale-in mb-4 flex flex-col gap-4 overflow-hidden p-5 md:flex-row md:items-center", graded ? "border-success/40" : "border-accent/40")}>
-      <span className={cn("flex size-12 shrink-0 items-center justify-center rounded-2xl", graded ? "bg-success-soft text-success" : "bg-accent-soft text-accent-strong")}>
-        <Calculator className="size-6" />
-      </span>
+    <Card className="mb-4 flex flex-col gap-3 px-5 py-3.5 md:flex-row md:items-center">
       <div className="min-w-0 flex-1">
-        <div className="text-lg font-semibold">{t("gb.title")}</div>
-        <p className="text-xs text-muted">{t("gb.hint")}</p>
-        <div className="mt-2 flex flex-wrap gap-2 text-xs">
-          <Pill n={read} label={t("gb.read")} />
-          <Pill n={ready} label={t("gb.ready")} tone="success" />
-          {review > 0 && <Pill n={review} label={t("gb.review")} tone="warning" />}
-          {pending > 0 && <Pill n={pending} label={t("gb.pending")} />}
-          <span className="self-center text-muted">· {graded ? t("gb.gradedAt", { t: formatDate(exam.graded_at!, lang) }) : t("gb.notYet")}</span>
-        </div>
+        <div className="text-base font-semibold">{t("gb.title")}</div>
+        {!read && <p className="text-xs text-muted">{t("gb.hint")}</p>}
+        {read > 0 && (
+          <div className="mt-1.5 flex flex-wrap gap-2 text-xs">
+            <Pill n={read} label={t("gb.read")} />
+            <Pill n={ready} label={t("gb.ready")} tone="success" />
+            {review > 0 && <Pill n={review} label={t("gb.review")} tone="warning" />}
+            {pending > 0 && <Pill n={pending} label={t("gb.pending")} />}
+            <span className="self-center text-muted">{graded ? t("gb.gradedAt", { t: formatDate(exam.graded_at!, lang) }) : t("gb.notYet")}</span>
+          </div>
+        )}
       </div>
-      <Button size="lg" variant="primary" className={cn("h-12 min-w-44 px-6 text-base", !graded && read > 0 && !busy && "u-pulse")} disabled={busy || working || pending === rows.length} onClick={press}>
-        {working ? <Spinner /> : graded ? <RotateCcw /> : <Calculator />}{graded ? t("gb.regrade") : t("gb.grade")}
-      </Button>
+      <div className="flex flex-wrap items-center gap-2">
+        <Button data-shortcut="scan.grade" size="lg" variant={next === "grade" && read ? "primary" : "secondary"} className={cn(next === "grade" && read > 0 && !busy && "u-pulse")}
+          disabled={busy || working || pending === rows.length} onClick={press}>
+          {working ? <Spinner /> : graded ? <RotateCcw /> : <Calculator />}{graded ? t("gb.regrade") : t("gb.grade")}
+        </Button>
+        {next === "review" && <Button size="lg" variant="primary" disabled={busy} onClick={() => navigate(`/scan/${exam.id}/review/${firstReview!.id}`)}><ScanLine />{t("st8.review", { n: review })}</Button>}
+        {next === "results" && <Button size="lg" variant="primary" onClick={() => navigate(`/results/${exam.id}`)}><BarChart3 />{t("ex.results")}</Button>}
+      </div>
       <Dialog open={asking} onClose={() => setAsking(false)} title={t("gb.askTitle")} className="w-[min(92vw,520px)]"
         footer={<>
           <Button variant="ghost" onClick={() => setAsking(false)}>{t("gb.back")}</Button>

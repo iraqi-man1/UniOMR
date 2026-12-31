@@ -214,7 +214,9 @@ class Services(RosterMixin, MobileMixin, StudentsMixin, ExamsMixin, GradingMixin
             "imported": is_imported(design),
             "error_count": sum(i["level"] == "error" for i in issues),
             "roster": self.db.scalar("SELECT COUNT(*) FROM template_students WHERE template_id = ?", (row["id"],)),
-            "printed": bool(self.db.scalar("SELECT 1 FROM sheet_layouts WHERE layout_id = ?", (layout["layout_id"],))),
+            # Really printed: creating an exam locks the layout too, but prints nothing.
+            "printed": bool(self.db.scalar("""SELECT 1 FROM print_runs p JOIN sheet_layouts l ON l.id = p.layout_ref
+                                             WHERE l.layout_id = ? AND p.copies > 0 LIMIT 1""", (layout["layout_id"],))),
         }
         if with_design:
             out["design"] = design
@@ -461,8 +463,12 @@ class Services(RosterMixin, MobileMixin, StudentsMixin, ExamsMixin, GradingMixin
         layout, issues = compile_any(design)
         return {"layout": layout, "issues": issues, "design": normalize_any(design)}
 
-    def designer_preview(self, design: dict, dpi: int = 110, student: dict | None = None) -> dict:
-        """``student``: draw the sheet as that student's own (name, code…)."""
+    def designer_preview(self, design: dict, dpi: int = 110, student: dict | None = None, profile: dict | None = None) -> dict:
+        """``student``: draw the sheet as that student's own (name, code…).
+        ``profile``: university details still being typed (nothing is saved)."""
+        used = self.profile_get(include_logo=False)
+        if isinstance(profile, dict):
+            used |= {k: str(profile.get(k) or "").strip()[:n] for k, n in PROFILE_FIELDS.items() if k in profile}
         dpi = max(50, min(int(dpi), 220))
         if student:
             d = normalize_any(design)
@@ -470,7 +476,7 @@ class Services(RosterMixin, MobileMixin, StudentsMixin, ExamsMixin, GradingMixin
             if digits and len(str(student.get("student_number") or "")) > digits:
                 student = None  # doesn't fit the grid: the designer offers to widen it
         try:
-            png, layout, issues = render_preview_png(design, self.profile_get(include_logo=False), self._logo_path(), dpi, student=student)
+            png, layout, issues = render_preview_png(design, used, self._logo_path(), dpi, student=student)
         except SheetRenderError as exc:
             raise ServiceError("render", str(exc)) from exc
         return {"png_base64": _b64(png), "dpi": dpi, "layout": layout, "issues": issues}
@@ -830,6 +836,7 @@ METHODS = {
     "exams.enrol": "exams_enrol",
     "exams.unenrol": "exams_unenrol",
     "exams.export_sheets": "exams_export_sheets",
+    "exams.sheet_preview": "exams_sheet_preview",
     # phases 5-7: scanning, review, calibration
     "scan.import": "scan_import",
     "scan.process": "scan_process",

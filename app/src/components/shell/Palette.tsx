@@ -7,6 +7,7 @@ import { useToast } from "@/components/ui/toast";
 import { resetHints } from "@/components/ui/hint";
 import { startTour } from "./Tour";
 import type { Exam, Student, TemplateSummary } from "@/lib/types";
+import { openAndPress } from "@/lib/shortcuts";
 import { cn } from "@/lib/utils";
 import { NAV } from "./Sidebar";
 
@@ -73,15 +74,7 @@ export function CommandPalette() {
     const cmd = (id: string, label: string, icon: ReactNode, go: () => void, hint?: string) => {
       if (hit(label)) out.push({ id: `c${id}`, group: t("pal.commands"), label, icon, hint, go: close(go) });
     };
-    // Open a page, then press one of its buttons (by its shortcut id).
-    const press = (path: string, action: string) => () => {
-      navigate(path);
-      let n = 0;
-      const h = window.setInterval(() => {
-        const el = document.querySelector<HTMLElement>(`[data-shortcut="${action}"]`);
-        if (el || ++n > 40) { window.clearInterval(h); el?.click(); }
-      }, 75);
-    };
+    const press = (path: string, action: string) => () => openAndPress(path, action);
     if (hereExam) {
       const id = hereExam.id;
       cmd("grade", t("pal.c.grade", { name: hereExam.name }), <Calculator />, () => {

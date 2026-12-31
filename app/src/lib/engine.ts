@@ -83,7 +83,7 @@ export const api = {
   },
   designer: {
     compile: (design: Design) => call<{ layout: Layout; issues: Issue[]; design: Design }>("designer.compile", { design }),
-    preview: (design: Design, dpi: number, student?: Student) => call<{ png_base64: string; dpi: number; layout: Layout; issues: Issue[] }>("designer.preview", { design, dpi, student }),
+    preview: (design: Design, dpi: number, student?: Student, profile?: Partial<Profile>) => call<{ png_base64: string; dpi: number; layout: Layout; issues: Issue[] }>("designer.preview", { design, dpi, student, profile }),
     arrange: (design: Design, position: string) => call<{ design: Design; notes: string[] }>("designer.arrange", { design, position }),
     addBlock: (design: Design, block_type: string, attrs: Record<string, unknown> = {}) => call<Design>("designer.add_block", { design, block_type, attrs }),
     selfTest: (design: Design) => call<SelfTestResult>("designer.self_test", { design }),
@@ -141,6 +141,7 @@ export const api = {
     keyFromPaper: (id: number, paper_id: number, version?: string) => call<KeyData>("exams.key_from_paper", { id, paper_id, version }),
     enrol: (id: number, p: Record<string, unknown>) => call<Exam & { added: number }>("exams.enrol", { id, ...p }),
     unenrol: (id: number, student_ids: number[]) => call<Exam>("exams.unenrol", { id, student_ids }),
+    sheetPreview: (id: number, dpi = 80) => call<{ png_base64: string }>("exams.sheet_preview", { id, dpi }),
     exportSheets: (p: { id: number; copies: number; numbered: boolean; out_path?: string; return_data?: boolean; version?: string; personal?: boolean; student_ids?: number[] }) =>
       call<ExportResult>("exams.export_sheets", p),
   },

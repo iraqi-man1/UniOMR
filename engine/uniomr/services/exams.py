@@ -410,6 +410,19 @@ class ExamsMixin:
         return self.exams_get(row["id"])
 
     # ---------------------------------------------------------------- printing
+    def exams_sheet_preview(self, id: int, dpi: int = 80) -> dict:
+        """The sheet this exam prints: its *locked* layout, not today's template."""
+        row = self._exam_row(id)
+        lay = self.db.one("SELECT * FROM sheet_layouts WHERE id = ?", (row["layout_ref"],))
+        design = json.loads(lay["design_json"])
+        if is_imported(design):
+            raise ServiceError("imported_sheet", "This exam uses an existing sheet: print it from its original source")
+        design = normalize_any(design)
+        design["header"]["exam_title"] = design["header"]["exam_title"] or row["name"]
+        if row["exam_date"]:
+            design["header"]["exam_date"] = row["exam_date"]
+        return {"png_base64": self.designer_preview(design, dpi)["png_base64"]}  # type: ignore[attr-defined]
+
     def exams_export_sheets(self, id: int, copies: int = 1, numbered: bool = True, out_path: str | None = None,
                             return_data: bool = False, version: str = "", personal: bool = False,
                             student_ids: list[int] | None = None) -> dict:

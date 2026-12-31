@@ -295,7 +295,7 @@ input[type=file]{display:none}
   <h2>لقراءة دقيقة</h2>
   <div class="g"><span class="i"><svg viewBox="0 0 24 24"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"/></svg></span><p>الورقة كاملة داخل الصورة، والزوايا الأربع ظاهرة.</p></div>
   <div class="g"><span class="i"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></span><p>على سطح مستوٍ وبضوء جيد، بدون ظل على الورقة.</p></div>
-  <div class="g"><span class="i"><svg viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="2"/><path d="M12 18h.01"/></svg></span><p>صوّر من فوق مباشرة وثبّت الموبايل حتى تتضح الصورة.</p></div>
+  <div class="g"><span class="i"><svg viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="2"/><path d="M12 18h.01"/></svg></span><p>صوّر من الأعلى مباشرة، وثبّت الهاتف حتى تتضح الصورة.</p></div>
  </section>
  <section class="card stats">
   <div class="stat ok"><b id="nOk">0</b><small>وصلت</small></div>
@@ -303,7 +303,7 @@ input[type=file]{display:none}
   <div class="stat"><b id="nUp">0</b><small>قيد الإرسال</small></div>
  </section>
  <section class="card list" id="list"></section>
- <div class="foot"><svg viewBox="0 0 24 24"><path d="M5 12.55a11 11 0 0 1 14.08 0M1.42 9a16 16 0 0 1 21.16 0M8.53 16.11a6 6 0 0 1 6.95 0M12 20h.01"/></svg>اتصال مباشر مع الحاسبة على نفس الشبكة، بدون إنترنت</div>
+ <div class="foot"><svg viewBox="0 0 24 24"><path d="M5 12.55a11 11 0 0 1 14.08 0M1.42 9a16 16 0 0 1 21.16 0M8.53 16.11a6 6 0 0 1 6.95 0M12 20h.01"/></svg>اتصال مباشر بالحاسوب على الشبكة نفسها، بدون إنترنت</div>
 </main>
 <script>
 const base=location.pathname.replace(/\/$/,"");
@@ -312,8 +312,8 @@ const ICON={ok:'<svg viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg>',bad:
  dup:'<svg viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M4 16V4a1 1 0 0 1 1-1h11"/></svg>',
  cam:'<svg viewBox="0 0 24 24"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3z"/><circle cx="12" cy="13" r="3.5"/></svg>',
  send:'<svg viewBox="0 0 24 24"><path d="m22 2-7 20-4-9-9-4z"/><path d="M22 2 11 13"/></svg>',retry:'<svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>'};
-const WHY={no_sheet:"ما ظهرت الورقة كاملة. خلّ الزوايا الأربع داخل الصورة.",misaligned:"الورقة مائلة أو منحنية. سطّحها وصوّر من فوق مباشرة.",
- blurry:"الصورة غير واضحة. ثبّت الموبايل حتى يكتمل التركيز.",dark:"الصورة معتمة. صوّر في مكان أضوأ.",net:"ما وصلت. تأكد من الاتصال وحاول مرة ثانية.",bad_image:"ملف غير صالح."};
+const WHY={no_sheet:"لم تظهر الورقة كاملة. اجعل الزوايا الأربع داخل الصورة.",misaligned:"الورقة مائلة أو منحنية. افردها وصوّر من الأعلى مباشرة.",
+ blurry:"الصورة غير واضحة. ثبّت الهاتف حتى يكتمل التركيز.",dark:"الصورة معتمة. صوّر في مكان أكثر إضاءة.",net:"لم تصل. تأكد من الاتصال وحاول مرة أخرى.",bad_image:"ملف غير صالح."};
 let seq=0,queue=Promise.resolve(),up=0;
 function counts(){$("nOk").textContent=document.querySelectorAll(".row.ok,.row.dup").length;$("nBad").textContent=document.querySelectorAll(".row.bad").length;$("nUp").textContent=up;}
 function shrink(file){return new Promise((res,rej)=>{const url=URL.createObjectURL(file);const im=new Image();
@@ -328,7 +328,7 @@ function add(file,force,replace){const n=replace?replace.dataset.n:++seq;
  if(replace)replace.replaceWith(row);else $("list").prepend(row);up++;counts();
  queue=queue.then(async()=>{let j;try{const blob=await shrink(file);j=await post(blob,file.name||"photo.jpg",force,p=>{row.querySelector(".bar i").style.width=Math.round(p*90)+"%"});}catch(e){j={ok:false,issue:"net"}}
   up--;row.classList.remove("up");const bar=row.querySelector(".bar");bar&&bar.remove();const s=row.querySelector(".s"),st=row.querySelector(".st");
-  if(j.ok){row.classList.add(j.duplicate?"dup":"ok");s.textContent=j.duplicate?"نفس الصورة وصلت قبل":(force?"أُرسلت كما هي":"وصلت وجاهزة للقراءة");st.innerHTML=j.duplicate?ICON.dup:ICON.ok;if(navigator.vibrate)navigator.vibrate(25);}
+  if(j.ok){row.classList.add(j.duplicate?"dup":"ok");s.textContent=j.duplicate?"وصلت هذه الصورة من قبل":(force?"أُرسلت كما هي":"وصلت وجاهزة للقراءة");st.innerHTML=j.duplicate?ICON.dup:ICON.ok;if(navigator.vibrate)navigator.vibrate(25);}
   else{row.classList.add("bad");s.textContent=WHY[j.issue]||WHY.net;st.innerHTML=ICON.bad;
    const b=el(`<div class="btns"><button class="btn sm primary" type="button">${ICON.cam}أعد التصوير</button>${j.issue==="net"?`<button class="btn sm outline" type="button">${ICON.retry}أعد الإرسال</button>`:`<button class="btn sm ghost" type="button">${ICON.send}أرسلها كما هي</button>`}</div>`);
    row.querySelector(".body").append(b);const [again,keep]=b.querySelectorAll("button");
@@ -337,6 +337,6 @@ function add(file,force,replace){const n=replace?replace.dataset.n:++seq;
 let pending=null;
 $("cam").addEventListener("change",e=>{const f=e.target.files[0];if(f){add(f,false,pending);}pending=null;e.target.value="";});
 $("lib").addEventListener("change",e=>{for(const f of e.target.files)add(f,false,null);e.target.value="";});
-function ping(){fetch(base+"/ping",{cache:"no-store"}).then(r=>r.json()).then(()=>{$("conn").classList.add("on");$("connT").textContent="متصل بالحاسبة"}).catch(()=>{$("conn").classList.remove("on");$("connT").textContent="غير متصل"});}
+function ping(){fetch(base+"/ping",{cache:"no-store"}).then(r=>r.json()).then(()=>{$("conn").classList.add("on");$("connT").textContent="متصل بالحاسوب"}).catch(()=>{$("conn").classList.remove("on");$("connT").textContent="غير متصل"});}
 ping();setInterval(ping,6000);
 </script></body></html>"""

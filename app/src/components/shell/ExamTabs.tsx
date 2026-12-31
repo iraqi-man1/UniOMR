@@ -88,7 +88,7 @@ export function ExamTabs({ route }: { route: string[] }) {
           className={cn("group flex max-w-[230px] shrink-0 cursor-pointer items-center gap-2 overflow-hidden rounded-t-lg px-3 py-2 text-xs transition-[max-width,opacity,background-color] duration-200",
             x.id === id ? "bg-surface font-semibold text-fg" : "text-muted hover:bg-surface-2 hover:text-fg",
             closing === x.id && "max-w-0 px-0 opacity-0", drag === x.id && "opacity-60")}>
-          <span className="truncate" dir="auto">{x.name}</span>
+          <span className="truncate" dir="auto" title={x.name}>{x.name}</span>
           <button type="button" title={t("tabs.close")} onClick={(e) => { e.stopPropagation(); close(x); }}
             className="flex size-5 shrink-0 items-center justify-center rounded opacity-0 transition-opacity hover:bg-surface-2 group-hover:opacity-100 group-aria-selected:opacity-70">
             <X className="size-3.5" />

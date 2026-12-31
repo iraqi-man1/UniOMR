@@ -403,15 +403,16 @@ function DesignerLoaded({ tpl, toast }: { tpl: Template; toast: ReturnType<typeo
   return (
     <div className="flex h-full min-h-0 flex-col">
       {/* ------------------------------------------------ toolbar */}
-      <div className="flex flex-wrap items-center gap-1 border-b border-border bg-surface px-3 py-2">
+      <div className="flex items-center gap-1 border-b border-border bg-surface px-3 py-2 max-lg:flex-wrap">
         <input
           aria-label={t("tpl.name")}
+          title={name}
           dir="auto"
           value={name}
           onChange={(e) => setName(e.target.value)}
           onBlur={saveName}
           onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()}
-          className="me-2 h-8 w-60 rounded-md border border-transparent bg-transparent px-2 text-base font-semibold hover:border-border focus:border-accent focus:outline-none"
+          className="me-1 h-8 w-60 min-w-24 shrink text-ellipsis rounded-md border border-transparent bg-transparent px-2 text-base font-semibold hover:border-border focus:border-accent focus:outline-none"
         />
         <SaveIndicator state={save} />
         {save === "failed" && <Button size="sm" variant="ghost" onClick={() => hist.set((d) => ({ ...d }))}>{t("common.retry")}</Button>}
@@ -421,7 +422,7 @@ function DesignerLoaded({ tpl, toast }: { tpl: Template; toast: ReturnType<typeo
         <div className="mx-1 h-5 w-px bg-border" />
         <Button size="icon" variant="ghost" title={t("des.zoomOut")} aria-label={t("des.zoomOut")} onClick={() => setZoom((z) => Math.max(0.3, +(z - 0.15).toFixed(2)))}><Minus /></Button>
         <input type="range" min={30} max={300} step={5} value={Math.round(zoom * 100)} aria-label={t("sd.zoom")} title={t("sd.zoom")}
-          onChange={(e) => setZoom(Number(e.target.value) / 100)} className="w-24 accent-[var(--accent)]" />
+          onChange={(e) => setZoom(Number(e.target.value) / 100)} className="w-24 accent-[var(--accent)] max-2xl:hidden" />
         <span className="tabular w-11 text-center text-xs text-muted">{Math.round(zoom * 100)}%</span>
         <Button size="icon" variant="ghost" title={t("des.zoomIn")} aria-label={t("des.zoomIn")} onClick={() => setZoom((z) => Math.min(3, +(z + 0.15).toFixed(2)))}><Plus /></Button>
         <Button size="icon" variant="ghost" title={t("des.zoomFit")} aria-label={t("des.zoomFit")} onClick={fit}><Maximize /></Button>
@@ -451,13 +452,16 @@ function DesignerLoaded({ tpl, toast }: { tpl: Template; toast: ReturnType<typeo
             { key: "card", label: t("des.block.student_card"), icon: <IdCard />, onSelect: () => toggle("student_card", true) },
           ]}
         />
-        <div className="mx-1 h-5 w-px bg-border" />
-        <Segmented value={design.language} onChange={(v) => hist.set({ ...design, language: v })}
+        {/* Also under "Look": the bar keeps to one row on a normal window. */}
+        <div className="mx-1 h-5 w-px bg-border max-2xl:hidden" />
+        <Segmented className="max-2xl:hidden" value={design.language} onChange={(v) => hist.set({ ...design, language: v })}
           options={[{ value: "ar", label: "عربي" }, { value: "en", label: "EN" }, { value: "bilingual", label: t("sd.bilingual") }]} />
         <div className="ms-auto flex items-center gap-1">
-        <Button size="sm" variant="ghost" onClick={() => setGuideOpen(true)}><BookOpen />{t("guide.button")}</Button>
-        <Button size="sm" variant="ghost" onClick={() => setFilledOpen(true)}><Eye />{t("fp.button")}</Button>
         <Button size="sm" variant="ghost" onClick={runCheck} disabled={errors > 0}><ShieldCheck />{t("des.check")}</Button>
+        <Menu end label={t("des.more")} items={[
+          { key: "filled", label: t("fp.button"), icon: <Eye />, onSelect: () => setFilledOpen(true) },
+          { key: "guide", label: t("guide.button"), icon: <BookOpen />, onSelect: () => setGuideOpen(true) },
+        ]} />
         <Button size="sm" variant="primary" onClick={() => setExportOpen(true)} disabled={errors > 0 || save !== "saved"} title={errors ? t("des.fixErrors") : undefined}><FileDown />{t("des.export")}</Button>
         </div>
       </div>
@@ -573,7 +577,7 @@ function SaveIndicator({ state }: { state: SaveState }) {
     failed: [t("des.saveFailed"), "text-danger"],
   };
   const [label, cls] = map[state];
-  return <span className={cn("text-xs", cls)} role="status">{label}</span>;
+  return <span className={cn("shrink-0 whitespace-nowrap text-xs", cls)} role="status">{label}</span>;
 }
 
 function SelfTestView({ result }: { result: SelfTestResult }) {

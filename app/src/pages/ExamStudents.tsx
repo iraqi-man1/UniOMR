@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Badge, Card, Spinner } from "@/components/ui/misc";
 import { ProgressLine, useWorkProgress } from "@/components/ui/motion";
 import { useToast } from "@/components/ui/toast";
+import { FoldButton, StepStrip } from "@/components/StepStrip";
 import { api, fileToBase64 } from "@/lib/engine";
 import { useI18n } from "@/lib/i18n";
 import type { Student } from "@/lib/types";
@@ -15,7 +16,7 @@ import { DropHint, useDropZone, type DroppedFile } from "@/lib/drop";
 /** This exam's student list (numbers and names), uploaded from Excel/CSV.
  *  It belongs to the exam only: used to put names to the student numbers read
  *  from the sheets, and removed with one click when no longer needed. */
-export function ExamStudentsCard({ examId, enrolled, onChanged }: { examId: number; enrolled: number; onChanged: () => void }) {
+export function ExamStudentsCard({ folded, onOpen, onFold, examId, enrolled, onChanged }: { folded?: boolean; onOpen?: () => void; onFold?: () => void; examId: number; enrolled: number; onChanged: () => void }) {
   const { t } = useI18n();
   const toast = useToast();
   const confirm = useConfirm();
@@ -51,6 +52,17 @@ export function ExamStudentsCard({ examId, enrolled, onChanged }: { examId: numb
     }
   };
   return (
+    <>
+    <input ref={ref} type="file" accept=".xlsx,.xls,.csv" className="hidden" onChange={(e) => {
+      const f = e.target.files?.[0];
+      e.target.value = "";
+      if (f) void upload(f);
+    }} />
+    {folded ? (
+      <StepStrip ref={drop.ref} done={enrolled > 0} title={enrolled ? t("es.count", { n: enrolled }) : t("strip.noList")} onOpen={onOpen} overlay={<DropHint over={drop.over} label={t("drop.list")} />}>
+        {busy ? <Spinner /> : enrolled > 0 && <Button size="sm" className="shrink-0" onClick={() => setOpen(true)}><ListChecks />{t("es.view")}</Button>}
+      </StepStrip>
+    ) : (
     <Card ref={drop.ref} className="relative flex flex-col gap-3 p-5">
       <DropHint over={drop.over} label={t("drop.list")} />
       <div className="flex items-start gap-3">
@@ -60,14 +72,10 @@ export function ExamStudentsCard({ examId, enrolled, onChanged }: { examId: numb
           <p className="text-xs text-muted">{t("es.hint")}</p>
         </div>
         {enrolled > 0 && <Badge tone="accent">{t("es.count", { n: enrolled })}</Badge>}
+        {onFold && <FoldButton onClick={onFold} />}
       </div>
-      <input ref={ref} type="file" accept=".xlsx,.xls,.csv" className="hidden" onChange={(e) => {
-        const f = e.target.files?.[0];
-        e.target.value = "";
-        if (f) void upload(f);
-      }} />
       <div className="flex flex-wrap gap-2">
-        <Button variant={enrolled ? "secondary" : "primary"} size="lg" disabled={busy} onClick={() => ref.current?.click()}>
+        <Button size="lg" disabled={busy} onClick={() => ref.current?.click()}>
           {busy ? <Spinner /> : <Upload />}{enrolled ? t("es.replace") : t("es.upload")}
         </Button>
         {enrolled > 0 && <Button variant="ghost" onClick={() => setOpen(true)}><ListChecks />{t("es.view")}</Button>}
@@ -75,8 +83,10 @@ export function ExamStudentsCard({ examId, enrolled, onChanged }: { examId: numb
       </div>
       <ProgressLine value={work} label={t("prog.loadingList")} />
       <p className="text-xs text-muted">{t("es.format")}</p>
-      <StudentsDialog examId={examId} open={open} onClose={() => setOpen(false)} />
     </Card>
+    )}
+    <StudentsDialog examId={examId} open={open} onClose={() => setOpen(false)} />
+    </>
   );
 }
 

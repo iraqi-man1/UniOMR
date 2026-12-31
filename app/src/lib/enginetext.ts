@@ -84,7 +84,7 @@ const PATTERNS: [RegExp, string][] = [
   [/^Could not find the student number and name columns/, "لم يُعثر على عمودي الرقم الجامعي والاسم. اكتب في أول صف: «الرقم الجامعي» و«الاسم»"],
   [/^Cannot read Excel file: /, "تعذّرت قراءة ملف Excel. تأكد أنه غير تالف"],
   [/^Cannot read file: /, "تعذّرت قراءة الملف. تأكد أنه موجود وغير مفتوح في برنامج آخر"],
-  [/^Cannot open the phone connection: /, "تعذّر فتح الاتصال مع الموبايل. تحقق من الشبكة وجدار الحماية"],
+  [/^Cannot open the phone connection: /, "تعذّر فتح الاتصال بالهاتف. تحقق من الشبكة وجدار الحماية"],
   [/^Unsupported image format (.+?); /, "صيغة الصورة $1 غير مدعومة. استخدم PNG أو JPG أو SVG"],
   [/^Must be between (.+) and (.+)$/, "من $1 إلى $2"],
   [/^At most (\d+) characters$/, "الحد الأقصى $1 حرفاً"],

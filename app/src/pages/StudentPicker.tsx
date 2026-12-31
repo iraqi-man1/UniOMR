@@ -9,7 +9,7 @@ import { cn } from "@/lib/utils";
 
 /** Choose who this sheet belongs to: search the student list by name or
  *  number, or type a new number and add that student on the spot. */
-export function StudentPicker({ initial, read, onPick, onNext, examId }: { initial: string; read?: string | null; onPick: (number: string) => Promise<void>; onNext?: () => void; examId?: number }) {
+export function StudentPicker({ initial, read, onPick, onNext, examId, suggest }: { initial: string; read?: string | null; onPick: (number: string) => Promise<void>; onNext?: () => void; examId?: number; /** Offered when the search finds nobody: students of the exam without a sheet. */ suggest?: Student[] }) {
   const { t } = useI18n();
   const [q, setQ] = useState(initial);
   const [list, setList] = useState<Student[]>([]);
@@ -73,12 +73,27 @@ export function StudentPicker({ initial, read, onPick, onNext, examId }: { initi
           ))}
         </ul>
       )}
+      {!list.length && !!suggest?.length && (
+        <div className="u-fade rounded-lg border border-border bg-surface p-1">
+          <div className="px-2.5 pb-1 pt-1.5 text-xs text-muted">{t("pick.noSheetYet", { n: suggest.length })}</div>
+          <ul className="max-h-44 overflow-auto">
+            {suggest.slice(0, 50).map((s) => (
+              <li key={s.id}>
+                <button type="button" disabled={busy} onClick={() => pick(s.student_number)} className="flex w-full items-center gap-3 rounded-md px-2.5 py-1.5 text-start text-sm hover:bg-accent-soft">
+                  <span className="flex-1 truncate" dir="auto">{s.full_name}</span>
+                  <span className="tabular text-xs text-muted" dir="ltr">{s.student_number}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
       {isNumber && !exact && (
         <div className="u-fade flex flex-wrap items-center gap-2 rounded-lg border border-dashed border-border-strong p-2 text-xs">
           <span className="text-muted">{t("pick.notRegistered", { n: q.trim() })}</span>
           <Input className="h-8 w-48" dir="auto" placeholder={t("pick.newName")} value={newName} onChange={(e) => setNewName(e.target.value)}
             onKeyDown={(e) => e.key === "Enter" && void addNew()} />
-          <Button size="sm" variant="primary" disabled={busy || !newName.trim()} onClick={addNew}><UserPlus />{t("pick.addAndUse")}</Button>
+          <Button size="sm" disabled={busy || !newName.trim()} onClick={addNew}><UserPlus />{t("pick.addAndUse")}</Button>
         </div>
       )}
     </div>
