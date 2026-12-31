@@ -14,6 +14,7 @@ import { hashQuery, navigate } from "@/lib/router";
 import type { TemplateSummary } from "@/lib/types";
 import { useAsync } from "@/lib/useAsync";
 import { formatDate } from "@/lib/utils";
+import { SheetThumb } from "@/components/SheetThumb";
 
 const COUNTS = [10, 20, 30, 50, 100, 150, 200];
 
@@ -176,31 +177,29 @@ export function TemplatesPage() {
     <>
       <PageHeader title={t("tpl.title")} subtitle={t("tpl.subtitle")} actions={<><Button onClick={() => setImporting(true)}><FileImage />{t("imp.button")}</Button><Button variant="primary" onClick={() => setCreating(true)}><Plus />{t("tpl.new")}</Button></>} />
       {loading && !data ? (
-        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">{[0, 1, 2].map((i) => <div key={i} className="rounded-lg border border-border bg-surface p-4"><Skeleton className="h-5 w-40" /><div className="mt-5 grid grid-cols-3 gap-3"><Skeleton className="h-8" /><Skeleton className="h-8" /><Skeleton className="h-8" /></div><Skeleton className="mt-5 h-3 w-full" /></div>)}</div>
+        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">{[0, 1, 2].map((i) => <div key={i} className="flex gap-4 rounded-lg border border-border bg-surface p-4"><Skeleton className="h-28 w-20" /><div className="flex-1"><Skeleton className="h-5 w-40" /><Skeleton className="mt-3 h-3 w-28" /></div></div>)}</div>
       ) : !data?.length ? (
         <Card><EmptyState icon={<LayoutTemplate />} title={t("tpl.empty")} body={t("tpl.emptyHint")} steps={[t("es.tpl.1"), t("es.tpl.2"), t("es.tpl.3")]} action={<div className="flex flex-wrap justify-center gap-2"><Button variant="primary" onClick={() => setCreating(true)}><Plus />{t("tpl.new")}</Button><Button onClick={() => setImporting(true)}><FileImage />{t("imp.button")}</Button></div>} /></Card>
       ) : (
         <div className="u-stagger grid gap-4 md:grid-cols-2 xl:grid-cols-3">
           {data.map((tp) => (
             <Card key={tp.id} className="u-lift flex flex-col">
-              <a href={`#/designer/${tp.id}`} className="group flex-1 p-4">
-                <div className="flex items-start justify-between gap-2">
-                  <h3 className="font-semibold leading-snug group-hover:text-accent-strong">{tp.name}</h3>
-                  <div className="flex shrink-0 gap-1">
-                    {tp.imported && <Badge tone="neutral">{t("imp.badge")}</Badge>}
-                    {tp.printed && <Badge tone="accent">{t("tpl.printed")}</Badge>}
-                    {tp.error_count > 0 && <Badge tone="danger">{t("tpl.errors", { n: tp.error_count })}</Badge>}
-                  </div>
-                </div>
-                <div className="mt-3 grid grid-cols-3 gap-2 text-xs">
-                  <div><div className="text-muted">{t("tpl.questions")}</div><div className="tabular text-base font-semibold">{tp.question_count}</div></div>
-                  <div><div className="text-muted">{t("des.options")}</div><div className="tabular text-base font-semibold">{tp.max_options}</div></div>
-                  <div><div className="text-muted">{t("tpl.orientation")}</div><div className="text-sm font-medium">{tp.orientation === "portrait" ? t("tpl.portrait") : t("tpl.landscape")}</div></div>
-                </div>
-                <div className="mt-3 flex items-center justify-between text-xs text-muted">
-                  <span>{t("tpl.layout")} <span className="mono">{tp.layout_id}</span></span>
-                  <span>{formatDate(tp.updated_at, lang)}</span>
-                </div>
+              <a href={`#/designer/${tp.id}`} className="group flex flex-1 items-center gap-4 p-4">
+                <span className="flex w-24 shrink-0 justify-center"><SheetThumb tp={tp} className={tp.orientation === "landscape" ? "w-24" : "h-28"} /></span>
+                <span className="min-w-0 flex-1 self-start">
+                  <h3 className="font-semibold leading-snug group-hover:text-accent-strong" dir="auto">{tp.name}</h3>
+                  <span className="mt-1 block text-xs leading-5 text-muted">
+                    {t("ex.nQuestions", { n: tp.question_count })} · {t("tpl.nOptions", { n: tp.max_options })}
+                    <br />{tp.orientation === "portrait" ? t("tpl.portrait") : t("tpl.landscape")} · {formatDate(tp.updated_at, lang)}
+                  </span>
+                  {(tp.imported || tp.printed || tp.error_count > 0) && (
+                    <span className="mt-2 flex flex-wrap gap-1">
+                      {tp.imported && <Badge tone="neutral">{t("imp.badge")}</Badge>}
+                      {tp.printed && <Badge tone="accent">{t("tpl.printed")}</Badge>}
+                      {tp.error_count > 0 && <Badge tone="danger">{t("tpl.errors", { n: tp.error_count })}</Badge>}
+                    </span>
+                  )}
+                </span>
               </a>
               <div className="flex items-center gap-1 border-t border-border px-2 py-1.5">
                 <Button size="sm" variant="ghost" onClick={() => navigate(`/designer/${tp.id}`)}><PenTool />{t("tpl.edit")}</Button>

@@ -394,7 +394,7 @@ export function ReliabilityCard({ r }: { r: Reliability }) {
           {t("rel.title")} <span className="tabular" dir="ltr">{r.kr20.toFixed(2)}</span>
           <Badge tone={r.level === "poor" ? "danger" : r.level === "fair" ? "warning" : "success"}>{t(`rel.${r.level}` as TKey)}</Badge>
         </div>
-        <p className="text-xs text-muted">{t(`rel.${r.level}.b` as TKey)} <span className="opacity-70">({t("rel.meta", { q: r.items, n: r.students })})</span></p>
+        <p className="text-xs text-muted">{t(`rel.${r.level}.b` as TKey)} ({t("rel.meta", { q: r.items, n: r.students })})</p>
       </div>
     </div>
   );

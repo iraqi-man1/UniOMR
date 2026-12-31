@@ -186,3 +186,20 @@ def test_web_mode_serves_this_computer(web):
     assert _post(web, {}) == 200
     assert _post(web, {"Origin": "http://localhost:5173"}) == 200
     assert _post(web, {"Origin": f"http://127.0.0.1:{web}"}) == 200
+
+
+def test_scores_without_a_student_are_reported(svc):
+    """An approved sheet that belongs to nobody still gets a score: the summary says which one,
+    until it is linked. Sheets without a student-ID grid are anonymous on purpose."""
+    exam, pid = _read_demo_sheet(svc)
+    svc.db.execute("UPDATE scanned_papers SET student_id = NULL, status = 'approved' WHERE id = ?", (pid,))
+    call(svc, "exams.grade", id=exam["id"])
+    assert call(svc, "results.summary", exam_id=exam["id"])["no_student"] == [pid]
+    svc.db.execute("UPDATE scanned_papers SET status = 'needs_review' WHERE id = ?", (pid,))
+    assert call(svc, "results.summary", exam_id=exam["id"])["no_student"] == []  # counted as "to review" instead
+    svc.db.execute("UPDATE scanned_papers SET status = 'approved' WHERE id = ?", (pid,))
+    row = svc.db.one("SELECT id, layout_json FROM sheet_layouts WHERE id = ?", (svc._exam_row(exam["id"])["layout_ref"],))
+    layout = json.loads(row["layout_json"])
+    layout["id_fields"] = []
+    svc.db.execute("UPDATE sheet_layouts SET layout_json = ? WHERE id = ?", (json.dumps(layout), row["id"]))
+    assert call(svc, "results.summary", exam_id=exam["id"])["no_student"] == []

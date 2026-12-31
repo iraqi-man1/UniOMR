@@ -17,6 +17,7 @@ import { ProgressLine, useWorkProgress } from "@/components/ui/motion";
 import { DropHint, useDropZone } from "@/lib/drop";
 import { SheetPeek } from "./SheetPeek";
 import { StudentPicker } from "./StudentPicker";
+import { FoldButton, StepStrip } from "@/components/StepStrip";
 
 const LETTERS = "ABCDE";
 // Arabic keyboard letters that sit on the same keys / mean the same option.
@@ -304,7 +305,7 @@ export function AnswerGrid({ examId, refreshKey, onChanged }: { examId: number; 
         ))}
         <span className="flex-1" />
         <Button onClick={() => nextProblem(1)} title="Enter"><ArrowDownToLine />{t("grid.nextProblem")} <kbd className="rounded border border-border px-1 text-2xs text-muted">Enter</kbd></Button>
-        <Button variant="primary" disabled={busy} onClick={() => approveAll()}><CheckCheck />{t("grid.approveReady")}</Button>
+        <Button disabled={busy} onClick={() => approveAll()}><CheckCheck />{t("grid.approveReady")}</Button>
       </div>
       <div className="flex flex-wrap items-center gap-x-6 gap-y-1 border-b border-border px-3 py-1.5">
         <Switch label={t("grid.onlyProblems")} checked={onlyProblems} onChange={setOnlyProblems} />
@@ -477,7 +478,7 @@ function StatusDot({ status }: { status: GridRow["status"] }) {
 }
 
 /** Step 1 card: read the model-answer sheet and turn it into the answer key. */
-export function KeySheetCard({ examId, keyed, total, onSaved, versions = ["A"], keyBy, keyedBy }: { examId: number; keyed: number; total: number; onSaved: () => void; versions?: string[]; keyBy?: "version" | "stage" | "shift"; keyedBy?: Record<string, number> }) {
+export function KeySheetCard({ folded, onOpen, onFold, examId, keyed, total, onSaved, versions = ["A"], keyBy, keyedBy }: { folded?: boolean; onOpen?: () => void; onFold?: () => void; examId: number; keyed: number; total: number; onSaved: () => void; versions?: string[]; keyBy?: "version" | "stage" | "shift"; keyedBy?: Record<string, number> }) {
   const { t } = useI18n();
   const toast = useToast();
   const ref = useRef<HTMLInputElement>(null);
@@ -533,6 +534,8 @@ export function KeySheetCard({ examId, keyed, total, onSaved, versions = ["A"], 
   const done = versions.every((v) => (keyedBy?.[v] ?? (v === "A" ? keyed : 0)) === total) && total > 0;
 
   return (
+    <>
+    {folded ? <StepStrip ref={keyDrop.ref} title={t("grid.keyReady", { n: keyed })} onOpen={onOpen} overlay={<DropHint over={keyDrop.over} label={t("drop.key")} />}>{busy && <Spinner />}</StepStrip> : (
     <Card ref={keyDrop.ref} className={cn("relative flex flex-col gap-3 p-5", done && "border-accent/40")}>
       <DropHint over={keyDrop.over} label={t("drop.key")} />
       <div className="flex items-start gap-3">
@@ -542,6 +545,7 @@ export function KeySheetCard({ examId, keyed, total, onSaved, versions = ["A"], 
           <p className="text-xs text-muted">{t("grid.step1Hint")}</p>
         </div>
         {done && <Badge tone="success">{t("grid.keyReady", { n: keyed })}</Badge>}
+        {onFold && <FoldButton onClick={onFold} />}
       </div>
       <input ref={ref} type="file" accept=".pdf,.png,.jpg,.jpeg,.tif,.tiff,.bmp" className="hidden" onChange={async (e) => {
         const f = e.target.files?.[0];
@@ -574,6 +578,8 @@ export function KeySheetCard({ examId, keyed, total, onSaved, versions = ["A"], 
         <Button variant="ghost" onClick={() => navigate(`/exams/${examId}`)}>{t("grid.typeKey")}</Button>
       </div>
       <ProgressLine value={work} label={t("prog.readingKey")} />
+    </Card>
+    )}
       <Dialog open={!!read} onClose={() => setRead(undefined)} title={t("grid.confirmKey")} className="w-[min(94vw,760px)]"
         footer={<><Button variant="ghost" onClick={() => setRead(undefined)}>{t("common.cancel")}</Button>
           <Button variant="primary" disabled={unresolved > 0} onClick={save}><FileCheck2 />{t("grid.saveKey")}{unresolved ? ` (${unresolved} ?)` : ""}</Button></>}>
@@ -604,6 +610,6 @@ export function KeySheetCard({ examId, keyed, total, onSaved, versions = ["A"], 
           </div>
         )}
       </Dialog>
-    </Card>
+    </>
   );
 }

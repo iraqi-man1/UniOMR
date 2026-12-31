@@ -29,6 +29,14 @@ A choice is made as on paper: the bubble of the chosen option is shaded
 (`Segmented`, `.u-bubble`). An exam's progress is a row of four bubbles
 (`ExamSteps`). Use a bubble only for "one of these" or "this step is done".
 
+## Pages
+
+- A page about one exam has the exam's name as its title; the page is the line
+  under it (`ExamHeader`). Opened without an exam, it goes to the last one used.
+- One main (filled) button at a time: the next step. The rest are outlined.
+- A finished set-up step folds to one line (`StepStrip`), so the work itself is
+  on the first screen.
+
 ## The dock
 
 At the bottom, the navigation is a macOS-style dock (`shell/Dock.tsx`): neutral

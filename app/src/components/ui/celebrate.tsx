@@ -3,6 +3,7 @@ import { play } from "@/lib/sound";
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
 import { useI18n } from "@/lib/i18n";
 import { navigate } from "@/lib/router";
+import { openAndPress } from "@/lib/shortcuts";
 import { cn } from "@/lib/utils";
 import { CountUp } from "./motion";
 
@@ -10,7 +11,7 @@ export type Celebration = {
   title: string;
   subtitle?: string;
   stats?: { label: string; value: number | string; tone?: "success" | "warning" | "danger" }[];
-  actions?: { label: string; to: string; primary?: boolean }[];
+  actions?: { label: string; to: string; primary?: boolean; /** Then press this button of that page (its `data-shortcut`). */ press?: string }[];
 };
 const C = createContext<(c: Celebration) => void>(() => {});
 
@@ -19,8 +20,9 @@ const C = createContext<(c: Celebration) => void>(() => {});
 export function CelebrateProvider({ children }: { children: ReactNode }) {
   const [c, setC] = useState<(Celebration & { key: number }) | null>(null);
   const [leaving, setLeaving] = useState(false);
+  const key = c?.key;
   const show = useCallback((x: Celebration) => { setLeaving(false); setC({ ...x, key: Date.now() }); play("celebrate"); }, []);
-  const close = useCallback(() => { setLeaving(true); setTimeout(() => setC(null), 180); }, []);
+  const close = useCallback(() => { setLeaving(true); setTimeout(() => setC((cur) => (cur?.key === key ? null : cur)), 180); }, [key]);
   useEffect(() => {
     if (!c) return;
     const k = (e: KeyboardEvent) => e.key === "Escape" && close();
@@ -79,7 +81,7 @@ function Overlay({ c, leaving, onClose }: { c: Celebration; leaving: boolean; on
         )}
         <div className="u-fade mt-6 flex flex-wrap justify-center gap-2" style={{ animationDelay: "500ms" }}>
           {c.actions?.map((a) => (
-            <button key={a.to} type="button" onClick={() => { onClose(); navigate(a.to); }}
+            <button key={a.to} type="button" onClick={() => { onClose(); if (a.press) openAndPress(a.to, a.press); else navigate(a.to); }}
               className={cn("u-press flex h-10 items-center gap-2 rounded-lg px-4 text-sm font-semibold",
                 a.primary ? "bg-accent text-accent-fg hover:bg-accent-hover" : "border border-border-strong/80 bg-surface hover:bg-surface-2")}>
               {a.label}{a.primary && <ArrowLeft className="size-4 ltr:rotate-180" />}

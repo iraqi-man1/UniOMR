@@ -1,4 +1,4 @@
-import { DatabaseBackup, FolderOpen, Keyboard, Sparkles, History, Minus, Plus, RotateCcw } from "lucide-react";
+import { DatabaseBackup, FolderOpen, Keyboard, LifeBuoy, Palette, PanelRight, ScanLine, Sparkles, History, Minus, Plus, RotateCcw } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Badge, Card, CardHeader, Field, PageHeader, Segmented, Spinner } from "@/components/ui/misc";
@@ -9,6 +9,7 @@ import { useI18n, type TKey } from "@/lib/i18n";
 import { ACCENTS, useTheme, ZOOM, type Backdrop, type Density, type NavTone, type ThemeMode } from "@/lib/theme";
 import { useAsync } from "@/lib/useAsync";
 import { RecognitionSettings } from "./Recognition";
+import { useViewState } from "@/lib/viewstate";
 import { useNavPrefs } from "@/lib/navprefs";
 import { NavSettings } from "./NavSettings";
 import { startTour } from "@/components/shell/Tour";
@@ -16,7 +17,13 @@ import { LicenseCard } from "@/components/shell/LicenseGate";
 import { getSoundLevel, getSoundVolume, play, setSoundLevel, setSoundVolume } from "@/lib/sound";
 import { cn, formatBytes, formatDate } from "@/lib/utils";
 
+/** One subject at a time, picked from the list beside it. */
+const SECTIONS = [
+  { id: "look", icon: Palette }, { id: "nav", icon: PanelRight }, { id: "reading", icon: ScanLine }, { id: "data", icon: DatabaseBackup }, { id: "help", icon: LifeBuoy },
+] as const;
+
 export function SettingsPage() {
+  const [section, setSection] = useViewState<(typeof SECTIONS)[number]["id"]>("settings.section", "look");
   const { t, lang, setLang } = useI18n();
   const confirm = useConfirm();
   const { mode, setMode, accent, setAccent, motion, setMotion, density, setDensity, zoom, setZoom, navTone, setNavTone, backdrop, setBackdrop, perf, setPerf, lite } = useTheme();
@@ -43,8 +50,21 @@ export function SettingsPage() {
   return (
     <>
       <PageHeader title={t("set.title")} subtitle={t("set.subtitle")} />
-      <div className="grid gap-6 lg:grid-cols-2">
-        <NavSettings />
+      <div className="grid gap-6 lg:grid-cols-[190px_minmax(0,1fr)]">
+        <nav aria-label={t("set.title")} className="lg:sticky lg:top-0 lg:self-start">
+          <ul className="flex flex-wrap gap-1 lg:flex-col">
+            {SECTIONS.map(({ id, icon: Icon }) => (
+              <li key={id}>
+                <button type="button" aria-current={section === id ? "page" : undefined} onClick={() => setSection(id)}
+                  className={cn("flex w-full items-center gap-2.5 rounded-md px-3 py-2 text-start text-sm transition-colors", section === id ? "bg-accent-soft font-semibold text-accent-strong" : "text-muted hover:bg-surface-2 hover:text-fg")}>
+                  <Icon className="size-4 shrink-0" />{t(`set.s.${id}` as TKey)}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </nav>
+        <div key={section} className="u-fade grid items-start gap-6 xl:grid-cols-2">
+        {section === "look" && <>
         <Card>
           <CardHeader title={t("set.appearance")} />
           <div className="grid gap-5 p-5">
@@ -72,19 +92,6 @@ export function SettingsPage() {
                 ))}
               </div>
             </Field>
-            <Field label={t("ui.density")} hint={t("ui.densityHint")}>
-              <Segmented<Density> value={density} onChange={setDensity} options={[
-                { value: "comfortable", label: t("ui.density.comfortable") }, { value: "medium", label: t("ui.density.medium") }, { value: "compact", label: t("ui.density.compact") },
-              ]} />
-            </Field>
-            <Field label={t("ui.zoom")} hint={t("ui.zoomHint")}>
-              <div className="flex items-center gap-2">
-                <Button size="icon" variant="ghost" aria-label={t("kb.zoomOut")} disabled={zoom <= ZOOM.min} onClick={() => setZoom(Math.round((zoom - ZOOM.step) * 10) / 10)}><Minus /></Button>
-                <span key={zoom} className="u-pop tabular w-14 text-center text-sm font-semibold" dir="ltr">{Math.round(zoom * 100)}%</span>
-                <Button size="icon" variant="ghost" aria-label={t("kb.zoomIn")} disabled={zoom >= ZOOM.max} onClick={() => setZoom(Math.round((zoom + ZOOM.step) * 10) / 10)}><Plus /></Button>
-                {zoom !== 1 && <Button size="sm" variant="ghost" onClick={() => setZoom(1)}>{t("kb.zoomReset")}</Button>}
-              </div>
-            </Field>
             <Field label={t("ui.navTone")} hint={nav.prefs.position === "bottom" ? t("ui.navTone.dock") : undefined}>
               <div role="radiogroup" className="flex flex-wrap gap-2">
                 {(["dark", "light", "accent"] as NavTone[]).map((v) => (
@@ -107,6 +114,24 @@ export function SettingsPage() {
                 ))}
               </div>
             </Field>
+          </div>
+        </Card>
+        <Card>
+          <CardHeader title={t("set.comfort")} />
+          <div className="grid gap-5 p-5">
+            <Field label={t("ui.density")} hint={t("ui.densityHint")}>
+              <Segmented<Density> value={density} onChange={setDensity} options={[
+                { value: "comfortable", label: t("ui.density.comfortable") }, { value: "medium", label: t("ui.density.medium") }, { value: "compact", label: t("ui.density.compact") },
+              ]} />
+            </Field>
+            <Field label={t("ui.zoom")} hint={t("ui.zoomHint")}>
+              <div className="flex items-center gap-2">
+                <Button size="icon" variant="ghost" aria-label={t("kb.zoomOut")} disabled={zoom <= ZOOM.min} onClick={() => setZoom(Math.round((zoom - ZOOM.step) * 10) / 10)}><Minus /></Button>
+                <span key={zoom} className="u-pop tabular w-14 text-center text-sm font-semibold" dir="ltr">{Math.round(zoom * 100)}%</span>
+                <Button size="icon" variant="ghost" aria-label={t("kb.zoomIn")} disabled={zoom >= ZOOM.max} onClick={() => setZoom(Math.round((zoom + ZOOM.step) * 10) / 10)}><Plus /></Button>
+                {zoom !== 1 && <Button size="sm" variant="ghost" onClick={() => setZoom(1)}>{t("kb.zoomReset")}</Button>}
+              </div>
+            </Field>
             <Field label={t("ux.motion")} hint={t("ux.motionHint")}>
               <Segmented value={motion} onChange={setMotion} options={[{ value: "system", label: t("ux.motion.system") }, { value: "reduce", label: t("ux.motion.reduce") }]} />
             </Field>
@@ -116,34 +141,10 @@ export function SettingsPage() {
             <SoundField />
           </div>
         </Card>
-
-        <Card>
-          <CardHeader title={t("set.tour")} description={t("set.tourHint")}
-            actions={<Button onClick={() => { location.hash = "#/dashboard"; startTour(); }}><Sparkles />{t("set.tourStart")}</Button>} />
-        </Card>
-
-        <Card>
-          <CardHeader title={t("set.keys")} description={t("set.keysHint")}
-            actions={<Button onClick={() => window.dispatchEvent(new Event("uniomr:shortcuts"))}><Keyboard />{t("set.keysOpen")}</Button>} />
-        </Card>
-
-        <LicenseCard />
-
-        <Card>
-          <CardHeader title={t("set.data")} />
-          <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2.5 p-5 text-sm">
-            {info.data ? (
-              <>
-                <dt className="text-muted">UniOMR</dt><dd dir="ltr" className="text-start"><span className="tabular">v{__APP_VERSION__}</span> · Designed by Eng. Ali Ahmed Ali</dd>
-                <dt className="text-muted">{t("set.dataDir")}</dt><dd dir="ltr" className="break-all text-start text-xs">{info.data.data_dir}</dd>
-                <dt className="text-muted">{t("set.database")}</dt><dd dir="ltr" className="break-all text-start text-xs">{info.data.database}</dd>
-                <dt className="text-muted">{t("set.engine")}</dt><dd className="tabular">{info.data.engine_version}</dd>
-                <dt className="text-muted">{t("set.schema")}</dt><dd className="tabular">{info.data.schema_version}</dd>
-              </>
-            ) : info.error ? <dd className="col-span-2 text-danger">{info.error.message}</dd> : <Spinner />}
-          </dl>
-        </Card>
-
+        </>}
+        {section === "nav" && <div className="xl:col-span-2"><NavSettings /></div>}
+        {section === "reading" && <div className="xl:col-span-2"><RecognitionSettings /></div>}
+        {section === "data" && <>
         <Card>
           <CardHeader
             title={t("set.backup")}
@@ -183,11 +184,24 @@ export function SettingsPage() {
             </div>
           )}
         </Card>
-
         <Card>
+          <CardHeader title={t("set.data")} />
+          <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2.5 p-5 text-sm">
+            {info.data ? (
+              <>
+                <dt className="text-muted">UniOMR</dt><dd dir="ltr" className="text-start"><span className="tabular">v{__APP_VERSION__}</span> · Designed by Eng. Ali Ahmed Ali</dd>
+                <dt className="text-muted">{t("set.dataDir")}</dt><dd dir="ltr" className="break-all text-start text-xs">{info.data.data_dir}</dd>
+                <dt className="text-muted">{t("set.database")}</dt><dd dir="ltr" className="break-all text-start text-xs">{info.data.database}</dd>
+                <dt className="text-muted">{t("set.engine")}</dt><dd className="tabular">{info.data.engine_version}</dd>
+                <dt className="text-muted">{t("set.schema")}</dt><dd className="tabular">{info.data.schema_version}</dd>
+              </>
+            ) : info.error ? <dd className="col-span-2 text-danger">{info.error.message}</dd> : <Spinner />}
+          </dl>
+        </Card>
+        <Card className="xl:col-span-2">
           <CardHeader title={t("set.log")} actions={<History className="size-4 text-muted" />} />
           {logs.data?.length ? (
-            <ul className="max-h-80 divide-y divide-border overflow-y-auto">
+            <ul tabIndex={0} aria-label={t("set.log")} className="max-h-80 divide-y divide-border overflow-y-auto">
               {logs.data.map((l) => (
                 <li key={l.id} className="flex items-start gap-3 px-5 py-2 text-xs">
                   <Badge tone={l.level === "error" ? "danger" : l.level === "warning" ? "warning" : "neutral"}>{l.source}</Badge>
@@ -198,7 +212,19 @@ export function SettingsPage() {
             </ul>
           ) : <p className="px-5 py-6 text-sm text-muted">{t("set.noLog")}</p>}
         </Card>
-        <RecognitionSettings />
+        </>}
+        {section === "help" && <>
+        <Card>
+          <CardHeader title={t("set.tour")} description={t("set.tourHint")}
+            actions={<Button onClick={() => { location.hash = "#/dashboard"; startTour(); }}><Sparkles />{t("set.tourStart")}</Button>} />
+        </Card>
+        <Card>
+          <CardHeader title={t("set.keys")} description={t("set.keysHint")}
+            actions={<Button onClick={() => window.dispatchEvent(new Event("uniomr:shortcuts"))}><Keyboard />{t("set.keysOpen")}</Button>} />
+        </Card>
+        <LicenseCard />
+        </>}
+        </div>
       </div>
     </>
   );
@@ -217,7 +243,7 @@ function SoundField() {
       {level !== "off" && (
         <div className="mt-2 flex items-center gap-2">
           <span className="text-xs text-muted">{t("ux.sound.vol")}</span>
-          <input type="range" min={0} max={1} step={0.05} value={vol} className="flex-1 max-w-[200px]"
+          <input type="range" aria-label={t("ux.sound.vol")} min={0} max={1} step={0.05} value={vol} className="flex-1 max-w-[200px]"
             onChange={(e) => { const v = Number(e.target.value); setVol(v); setSoundVolume(v); }}
             onPointerUp={() => play("nav")} />
         </div>

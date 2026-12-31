@@ -11,7 +11,7 @@ import { ErrorPanel } from "@/components/shell/EngineError";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { Input, Select } from "@/components/ui/input";
-import { Badge, Card, CardHeader, EmptyState, PageHeader, Segmented, Spinner, StatBar, Switch } from "@/components/ui/misc";
+import { Badge, Card, CardHeader, EmptyState, Segmented, Spinner, StatBar, Switch } from "@/components/ui/misc";
 import { Checkbox } from "@/components/ui/check";
 import { Odometer, PageSkeleton, ProgressLine, TableSkeleton, useWorkProgress } from "@/components/ui/motion";
 import { VirtualRows } from "@/components/ui/virtual";
@@ -22,7 +22,8 @@ import { navigate } from "@/lib/router";
 import type { GroupsResult, QuestionStat, ResultRow, ResultSummary, StudentResult } from "@/lib/types";
 import { useAsync } from "@/lib/useAsync";
 import { cn } from "@/lib/utils";
-import { ExamPicker, NoExams } from "./Scan";
+import { ExamHeader } from "@/components/ExamHeader";
+import { NoExams } from "./Scan";
 import { QuestionHover, StudentHover, forgetCards } from "./StudentCard";
 import { BoxPlotCard, CurveDialog, KeySuspectBanner, PresentButton, ReliabilityCard } from "./ResultsExtras";
 import { Hint } from "@/components/ui/hint";
@@ -36,7 +37,7 @@ export function ResultsPage({ examId }: { examId?: number }) {
   if (exams.error) return <ErrorPanel error={exams.error} onRetry={exams.reload} />;
   return (
     <>
-      <PageHeader title={t("rs.title")} subtitle={t("rs.subtitle")} actions={exams.data?.length ? <ExamPicker value={examId} base="results" /> : undefined} />
+      <ExamHeader base="results" title={t("rs.title")} subtitle={t("rs.subtitle")} examId={examId} exams={exams.data} />
       {exams.data && !exams.data.length ? <NoExams /> : examId ? <ResultsView key={examId} examId={examId} /> : <PageSkeleton header={false} />}
     </>
   );
@@ -77,16 +78,6 @@ function ResultsView({ examId }: { examId: number }) {
   const pct = (v: number | null) => (v == null ? "—" : `${v}%`);
   return (
     <>
-      {s.graded > 0 && (
-        <div className="mb-4 flex flex-wrap items-center gap-2">
-          <Button data-shortcut="results.curve" data-hint="curve" onClick={() => setCurveOpen(true)} className={cn(s.curve && "border-accent/60 text-accent-strong")}>
-            <SlidersHorizontal />{t("cv.button")}{s.curve && <Badge tone="accent">{t("cv.active")}</Badge>}
-          </Button>
-          <span data-hint="present" className="contents"><PresentButton examId={examId} examName={exam.data?.name ?? ""} /></span>
-          <Hint id="curve" title="hint.curve.t" text="hint.curve.b" />
-          <Hint id="present" title="hint.present.t" text="hint.present.b" delay={1600} />
-        </div>
-      )}
       {curveOpen && <CurveDialog examId={examId} current={s.curve} onClose={() => setCurveOpen(false)} onApplied={refresh} />}
       {s.graded > 0 && <KeySuspectBanner key={rev} examId={examId} versions={exam.data?.version_letters?.length ?? 1} onChanged={refresh} />}
       <StatBar className="mb-4 grid grid-cols-4 xl:grid-cols-8">
@@ -99,7 +90,12 @@ function ResultsView({ examId }: { examId: number }) {
         <Stat label={t("rs.passRate")} value={pct(s.pass_rate)} />
         <Stat label={t("rs.absent")} value={s.enrolled ? s.absent : "—"} />
       </StatBar>
-      {s.reliability && <ReliabilityCard r={s.reliability} />}
+      {s.no_student.length > 0 && (
+        <div className="mb-4 flex items-center gap-3 rounded-lg border border-warning/30 bg-warning-soft px-4 py-2.5 text-sm">
+          <UserPen className="size-4 shrink-0 text-warning" /><span className="min-w-0">{t("rs.noStudent", { n: s.no_student.length })}</span>
+          <Button size="sm" className="ms-auto shrink-0" onClick={() => navigate(`/scan/${examId}/review/${s.no_student[0]}`)}>{t("rs.noStudentFix")}</Button>
+        </div>
+      )}
       {s.papers.review > 0 && (
         <div className="mb-4 flex items-center gap-3 rounded-lg border border-warning/30 bg-warning-soft px-4 py-2.5 text-sm">
           <Badge tone="warning">{s.papers.review}</Badge>{t("sc.status.needs_review")}
@@ -108,7 +104,25 @@ function ResultsView({ examId }: { examId: number }) {
       )}
       {!s.graded ? <Card><EmptyState icon={<FileText />} title={t("rs.empty")} steps={[t("es.rs.1"), t("es.rs.2"), t("es.rs.3")]} tip={t("es.rs.tip")} action={<Button variant="primary" onClick={() => navigate(`/scan/${examId}`)}>{t("ex.scanNow")}</Button>} /></Card> : (
         <>
-          <div className="mb-5 grid gap-4 lg:grid-cols-2 xl:grid-cols-3 lg:max-xl:[&>:last-child]:col-span-2">
+          <div ref={tableRef} className="mb-3 flex scroll-mt-4 flex-wrap items-center gap-2">
+          <Segmented value={tab} onChange={setTab} options={[
+            { value: "students", label: t("rs.tab.students") }, { value: "questions", label: t("rs.tab.questions") },
+            { value: "groups", label: t("rs.tab.groups") }, { value: "similarity", label: t("rs.tab.similarity") }, { value: "remark", label: t("rs.tab.remark") },
+          ]} />
+            <span className="flex-1" />
+            <Button data-shortcut="results.curve" data-hint="curve" onClick={() => setCurveOpen(true)} className={cn(s.curve && "border-accent/60 text-accent-strong")}>
+              <SlidersHorizontal />{t("cv.button")}{s.curve && <Badge tone="accent">{t("cv.active")}</Badge>}
+            </Button>
+            <span data-hint="present" className="contents"><PresentButton examId={examId} examName={exam.data?.name ?? ""} /></span>
+            <Hint id="curve" title="hint.curve.t" text="hint.curve.b" />
+            <Hint id="present" title="hint.present.t" text="hint.present.b" delay={1600} />
+          </div>
+          {tab === "students" && <StudentTable key={rev} examId={examId} passPct={s.pass_percentage} range={range} onClearRange={() => setRange(null)} />}
+          {tab === "questions" && <QuestionTable key={rev} examId={examId} versions={exam.data?.version_letters ?? ["A"]} keyBy={exam.data?.key_by} />}
+          {tab === "groups" && <GroupsView examId={examId} />}
+          {tab === "similarity" && <SimilarityView examId={examId} />}
+          {tab === "remark" && <RemarkCompare examId={examId} />}
+          <div className="mb-4 mt-5 grid gap-4 lg:grid-cols-2 xl:grid-cols-3 lg:max-xl:[&>:last-child]:col-span-2">
             <Distribution s={s} active={range} onPick={(r) => { setRange(r); setTab("students"); window.setTimeout(() => tableRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 50); }} />
             <BoxPlotCard s={s} />
             <Card>
@@ -124,16 +138,7 @@ function ResultsView({ examId }: { examId: number }) {
               </ul>
             </Card>
           </div>
-          <Segmented className="mb-3" value={tab} onChange={setTab} options={[
-            { value: "students", label: t("rs.tab.students") }, { value: "questions", label: t("rs.tab.questions") },
-            { value: "groups", label: t("rs.tab.groups") }, { value: "similarity", label: t("rs.tab.similarity") }, { value: "remark", label: t("rs.tab.remark") },
-          ]} />
-          <div ref={tableRef} />
-          {tab === "students" && <StudentTable key={rev} examId={examId} passPct={s.pass_percentage} range={range} onClearRange={() => setRange(null)} />}
-          {tab === "questions" && <QuestionTable key={rev} examId={examId} versions={exam.data?.version_letters ?? ["A"]} keyBy={exam.data?.key_by} />}
-          {tab === "groups" && <GroupsView examId={examId} />}
-          {tab === "similarity" && <SimilarityView examId={examId} />}
-          {tab === "remark" && <RemarkCompare examId={examId} />}
+          {s.reliability && <ReliabilityCard r={s.reliability} />}
         </>
       )}
     </>
@@ -148,7 +153,7 @@ function Distribution({ s, active, onPick }: { s: ResultSummary; active: [number
       <CardHeader title={t("rs.distribution")} description={t("rs.histTip")} />
       <div dir="ltr" className="flex h-40 items-end gap-1.5 px-5 pb-2 pt-4">
         {s.histogram.map((h, i) => (
-          <button type="button" key={h.from} disabled={!h.count} onClick={() => onPick(active?.[0] === h.from ? null : [h.from, h.to])}
+          <button type="button" key={h.from} disabled={!h.count} aria-pressed={active?.[0] === h.from} aria-label={t("rs.histBar", { from: h.from, to: h.to, n: h.count })} onClick={() => onPick(active?.[0] === h.from ? null : [h.from, h.to])}
             className={cn("group flex flex-1 flex-col items-center gap-1 rounded-t transition-opacity", h.count && "cursor-pointer", active && active[0] !== h.from && "opacity-40")}>
             <span className="tabular u-fade text-2xs text-muted" style={{ animationDelay: `${300 + i * 45}ms` }}>{h.count || ""}</span>
             <div className={cn("u-grow-y w-full rounded-t transition-[filter] group-hover:brightness-110", h.from >= s.pass_percentage ? "bg-accent" : "bg-danger/60")}
@@ -578,7 +583,7 @@ export function ReportsPage({ examId }: { examId?: number }) {
   };
   return (
     <>
-      <PageHeader title={t("rp.title")} subtitle={t("rp.subtitle")} actions={exams.data?.length ? <ExamPicker value={examId} base="reports" /> : undefined} />
+      <ExamHeader base="reports" title={t("rp.title")} subtitle={t("rp.subtitle")} examId={examId} exams={exams.data} />
       {exams.data && !exams.data.length ? <NoExams /> : !exam ? <PageSkeleton header={false} stats={0} /> : (
         <>
           <div className="mb-4 flex items-center gap-3 text-sm"><span>{t("rp.lang")}</span>

@@ -30,6 +30,12 @@ export function navigate(path: string) {
   requestLeave(() => { window.location.hash = path.startsWith("/") ? path : `/${path}`; });
 }
 
+/** Go to the page this one stands for ("/scan" -> the exam in use) without
+ *  leaving a step in the history: Back would only bounce forward again. */
+export function redirect(path: string) {
+  window.location.replace(`#${path}`);
+}
+
 /** Navigate with a shared-element morph: each `[data-vt]` element inside
  *  `from` flies to the element with the same `data-vt` on the next page
  *  (an exam's name in the list grows into the exam page's title). Falls

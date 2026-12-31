@@ -20,6 +20,7 @@ import { useAsync } from "@/lib/useAsync";
 import { cn, formatDate } from "@/lib/utils";
 import { ImportDialog } from "./Students";
 import { PrintVersionPicker } from "@/components/PrintVersion";
+import { examStage } from "@/lib/examstage";
 import { DateInput } from "@/components/ui/date";
 
 const LETTERS = "ABCDE";
@@ -38,6 +39,14 @@ export function currentAcademicYear(d = new Date()) {
 export function yearChoices(extra: string[] = []) {
   const now = Number(currentAcademicYear().slice(0, 4));
   return [...new Set([...extra.filter(Boolean), ...[now + 1, now, now - 1, now - 2].map((y) => `${y}-${y + 1}`)])].sort().reverse();
+}
+
+/** The one thing this exam waits for, as on the home page. */
+function NextStep({ e }: { e: Exam }) {
+  const { t } = useI18n();
+  if (e.status === "closed") return null;
+  const { next } = examStage(e);
+  return <Button size="sm" className="min-w-28" onClick={(ev) => { ev.stopPropagation(); navigate(next.to); }}>{t(next.label, { n: next.n ?? 0 })}</Button>;
 }
 
 function ExamList() {
@@ -117,22 +126,23 @@ function ExamList() {
         <Card className="overflow-hidden">
           <table className="w-full text-sm">
             <thead className="bg-surface-2 text-xs text-muted">
-              <tr>{["ex.name", "ex.date", "ex.questions", "ex.keyed", "ex.enrolled", "ex.papers", "ex.toReview", "ex.avg"].map((k) => <th key={k} className="px-3 py-2 text-start font-medium">{t(k as TKey)}</th>)}</tr>
+              <tr>{["ex.name", "ex.date", "ex.questions", "ex.keyed", "ex.enrolled", "ex.papers", "ex.toReview", "ex.avg"].map((k) => <th key={k} className={cn("px-3 py-2 text-start font-medium", (k === "ex.questions" || k === "ex.toReview") && "max-xl:hidden")}>{t(k as TKey)}</th>)}<th className="px-3 py-2 text-start font-medium">{t("ex.nextStep")}</th></tr>
             </thead>
-            {!data?.length && <tbody><tr><td colSpan={8} className="px-3 py-8 text-center text-muted">{t("arc.none")}</td></tr></tbody>}
+            {!data?.length && <tbody><tr><td colSpan={9} className="px-3 py-8 text-center text-muted">{t("arc.none")}</td></tr></tbody>}
             {groups.map((g) => (
             <tbody key={g.key} className="u-stagger divide-y divide-border">
-              <tr className="bg-surface-2/50"><td colSpan={8} className="px-3 py-1.5 text-xs font-semibold text-muted">{g.label} <span className="tabular font-normal">({g.items!.length})</span></td></tr>
+              <tr className="bg-surface-2/50"><td colSpan={9} className="px-3 py-1.5 text-xs font-semibold text-muted">{g.label} <span className="tabular font-normal">({g.items!.length})</span></td></tr>
               {g.items!.map((e) => (
                 <tr key={e.id} className={cn("cursor-pointer hover:bg-surface-2/60", e.status === "closed" && "opacity-60")} onClick={(ev) => navigateMorph(`/exams/${e.id}`, ev.currentTarget)} onContextMenu={(ev) => examMenu(ev, e)}>
                   <td className="px-3 py-2.5 font-medium" dir="auto"><span data-vt="exam-title" className="inline-block">{e.name}</span>{e.status === "closed" && <Badge className="ms-2">{t("arc.archived")}</Badge>}<div className="text-xs font-normal text-muted"><span data-vt="exam-sub" className="inline-block">{e.template_name}</span></div></td>
                   <td className="px-3 py-2.5 text-muted">{e.exam_date || formatDate(e.created_at, lang)}</td>
-                  <td className="tabular px-3 py-2.5">{e.question_count}</td>
+                  <td className="tabular px-3 py-2.5 max-xl:hidden">{e.question_count}</td>
                   <td className="px-3 py-2.5">{e.keyed_questions === e.question_count ? <Badge tone="success">✓</Badge> : <Badge tone="warning">{e.keyed_questions}/{e.question_count}</Badge>}</td>
                   <td className="tabular px-3 py-2.5">{e.enrolled}</td>
                   <td className="tabular px-3 py-2.5">{e.papers}</td>
-                  <td className="px-3 py-2.5">{e.review ? <Badge tone="warning">{e.review}</Badge> : "—"}</td>
+                  <td className="px-3 py-2.5 max-xl:hidden">{e.review ? <Badge tone="warning">{e.review}</Badge> : "—"}</td>
                   <td className="tabular px-3 py-2.5">{e.average_percentage == null ? "—" : `${e.average_percentage}%`}</td>
+                  <td className="px-3 py-2"><NextStep e={e} /></td>
                 </tr>
               ))}
             </tbody>

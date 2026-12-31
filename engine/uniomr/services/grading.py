@@ -212,6 +212,8 @@ class GradingMixin:
             "enrolled": self.db.scalar("SELECT COUNT(*) FROM exam_students WHERE exam_id = ?", (exam["id"],)),
             "absent": self.db.scalar("""SELECT COUNT(*) FROM exam_students es WHERE es.exam_id = ? AND NOT EXISTS
                                         (SELECT 1 FROM scanned_papers p WHERE p.exam_id = es.exam_id AND p.student_id = es.student_id)""", (exam["id"],)),
+            # Graded, but nobody's: the score has no name and its owner counts as absent.
+            "no_student": self._graded_without_student(exam),
             "max_score": rows[0]["max_score"] if rows else None,
             "mean": round(statistics.fmean(pcts), 2) if pcts else None,
             "median": round(statistics.median(pcts), 2) if pcts else None,
@@ -227,6 +229,17 @@ class GradingMixin:
             "raw_mean": round(statistics.fmean([r["raw_percentage"] if r["raw_percentage"] is not None else r["percentage"] for r in rows]), 2) if rows else None,
             "reliability": self._reliability(exam),
         }
+
+    def _graded_without_student(self, exam: dict) -> list[int]:
+        """Graded papers not linked to a student (none when the sheet has no
+        student-ID grid: there, papers are anonymous on purpose). Papers still
+        waiting for review are counted there, not twice."""
+        from .scanning import _asks_student
+
+        if not _asks_student(self._exam_layout(exam)):  # type: ignore[attr-defined]
+            return []
+        return [r["id"] for r in self.db.all("""SELECT p.id FROM scanned_papers p JOIN results r ON r.paper_id = p.id
+                                               WHERE p.exam_id = ? AND p.student_id IS NULL AND p.status <> 'needs_review' ORDER BY p.id""", (exam["id"],))]
 
     def _reliability(self, exam: dict) -> dict | None:
         """KR-20: how consistently the questions measure the same thing

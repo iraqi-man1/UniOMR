@@ -11,6 +11,7 @@ import { useJob } from "@/lib/job";
 import { navigate } from "@/lib/router";
 import { useAsync } from "@/lib/useAsync";
 import { KeySheetCard } from "./AnswerGrid";
+import { useNavPrefs } from "@/lib/navprefs";
 import { NoExams } from "./Scan";
 
 const SCAN_EXT = ["pdf", "png", "jpg", "jpeg", "tif", "tiff", "bmp"];
@@ -25,13 +26,14 @@ export function DualScanPage({ a, b }: { a?: number; b?: number }) {
   const toast = useToast();
   const exams = useAsync(() => api.exams.list(), []);
   const job = useJob();
+  const { lastExam } = useNavPrefs();
   const [queue, setQueue] = useState<Queued[]>([]);
   const ids = [a, b] as const;
   const list = exams.data ?? [];
-  // First visit: fill the empty columns with the two most recent exams.
+  // First visit: the exam last opened beside the most recent other one.
   useEffect(() => {
     if (!list.length || (a && b)) return;
-    const first = a ?? list[0]?.id;
+    const first = a ?? (list.find((e) => e.id === lastExam) ?? list[0])?.id;
     const second = b ?? list.find((e) => e.id !== first)?.id;
     if (first) navigate(`/scan/dual/${first}${second ? `/${second}` : ""}`);
   }, [list.length, a, b]);

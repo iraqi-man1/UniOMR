@@ -154,6 +154,8 @@ export interface ResultRow {
 }
 export interface ResultSummary {
   graded: number; papers: { total: number; review: number; failed: number; pending: number }; enrolled: number; absent: number;
+  /** Graded papers that belong to no student yet. */
+  no_student: number[];
   max_score: number | null; mean: number | null; median: number | null; stdev: number | null; highest: number | null;
   lowest: number | null; pass_rate: number | null; pass_percentage: number;
   grade_distribution: { grade: string; count: number }[]; histogram: { from: number; to: number; count: number }[];
