@@ -12,6 +12,7 @@ import { useClearKey } from "@/lib/clearkey";
 import { api, fileToBase64, isTauri, pickOpenPaths } from "@/lib/engine";
 import { useI18n, type TKey } from "@/lib/i18n";
 import { engineText } from "@/lib/enginetext";
+import { searchPapers, sortPapers, statusKey, type PaperSort } from "@/lib/papers";
 import { navigate } from "@/lib/router";
 import type { AnswerGridData, CellKind, GridCell, GridRow, KeyRead, OmrParams } from "@/lib/types";
 import { cn, storageGet, storageSet } from "@/lib/utils";
@@ -42,12 +43,13 @@ type Kind = "multiple" | "unclear" | "noid" | "blank" | "edited";
 const KINDS: Kind[] = ["multiple", "unclear", "noid", "blank", "edited"];
 const hasKind = (r: GridRow, k: Kind) => (k === "noid" ? !!r.id_problem : r.cells.some((c) => c.k === k));
 
-export function AnswerGrid({ examId, refreshKey, onChanged, onRemove, hidden }: {
-  examId: number; refreshKey: number; onChanged: () => void; onRemove?: (id: number) => void; /** Being deleted (can still be undone). */ hidden?: Set<number>;
+export function AnswerGrid({ examId, refreshKey, onChanged, onRemove, hidden, query = "", sort = "scan", onClearQuery }: {
+  query?: string; sort?: PaperSort; onClearQuery?: () => void; examId: number; refreshKey: number; onChanged: () => void; onRemove?: (id: number) => void; /** Being deleted (can still be undone). */ hidden?: Set<number>;
 }) {
   const { t } = useI18n();
   const toast = useToast();
   const [data, setData] = useState<AnswerGridData>();
+  const [loads, setLoads] = useState(0);
   const [onlyProblems, setOnlyProblems] = useState(false);
   const [kindPick, setKind] = useState<Kind | null>(null);
   const [showCorrect, setShowCorrect] = useState(false);
@@ -118,6 +120,7 @@ export function AnswerGrid({ examId, refreshKey, onChanged, onRemove, hidden }: 
   const load = useCallback(async () => {
     try {
       setData(await api.scan.grid(examId));
+      setLoads((n) => n + 1);
     } catch (e) {
       toast("error", (e as Error).message);
     }
@@ -128,19 +131,32 @@ export function AnswerGrid({ examId, refreshKey, onChanged, onRemove, hidden }: 
 
   const hasProblem = (r: GridRow) => r.status === "needs_review" || r.status === "failed" || !!r.id_problem || r.cells.some((c) => c.k === "multiple" || c.k === "unclear");
   // The sheet being edited stays in the list until you move on from it.
-  const all = useMemo(() => (data?.rows ?? []).filter((r) => !hidden?.has(r.id)), [data, hidden]);
+  // The order is worked out when the sheets are loaded, not after every
+  // correction: a score that changes must not move the sheet being edited.
+  const order = useMemo(() => new Map(sortPapers(data?.rows ?? [], sort).map((r, i) => [r.id, i])), [loads, sort]); // eslint-disable-line react-hooks/exhaustive-deps
+  const all = useMemo(() => (data?.rows ?? []).filter((r) => !hidden?.has(r.id)).sort((a, b) => (order.get(a.id) ?? 0) - (order.get(b.id) ?? 0)), [data, hidden, order]);
   const counts = useMemo(() => {
     const c: Record<Kind, number> = { multiple: 0, unclear: 0, blank: 0, edited: 0, noid: 0 };
+    const papers = { ...c };
     for (const r of all) {
       if (r.id_problem) c.noid++;
       for (const x of r.cells) if (x.k in c) c[x.k as Kind]++;
+      for (const k of KINDS) if (hasKind(r, k)) papers[k]++;
     }
-    return c;
+    return { ...c, papers };
   }, [all]);
   // A counter that reaches zero lets go of the list by itself.
   const kind = kindPick && counts[kindPick] ? kindPick : null;
   useEffect(() => { if (data && kindPick && !kind) setKind(null); }, [data, kindPick, kind]);
-  const rows = useMemo(() => (kind || onlyProblems ? all.filter((r) => r.id === picked?.id || (kind ? hasKind(r, kind) : hasProblem(r))) : all), [all, kind, onlyProblems, picked?.id]);
+  useEffect(() => { setPicked(null); }, [query]);
+  const rows = useMemo(() => {
+    if (!kind && !onlyProblems && !query.trim()) return all;
+    const found = new Set(searchPapers(all, query).map((r) => r.id));
+    return all.filter((r) => r.id === picked?.id || (found.has(r.id) && (kind ? hasKind(r, kind) : !onlyProblems || hasProblem(r))));
+  }, [all, kind, onlyProblems, query, picked?.id]);
+  // Checked, and only waiting for the "yes": nothing open on the sheet.
+  const ready = useMemo(() => rows.filter((r) => r.status === "needs_review" && !r.id_problem && !r.flags.includes("check_alignment") && ((data?.versions?.length ?? 1) < 2 || r.exam_version)
+    && !r.cells.some((c) => c.k === "unclear" && c.v == null)).map((r) => r.id), [rows, data?.versions]);
   const selIndex = picked ? rows.findIndex((r) => r.id === picked.id) : -1;
   const sel: Sel = picked && selIndex >= 0 ? { row: selIndex, col: picked.col } : null;
   const setSel = (s: Sel) => setPicked(s && rows[s.row] ? { id: rows[s.row].id, col: s.col } : null);
@@ -227,7 +243,8 @@ export function AnswerGrid({ examId, refreshKey, onChanged, onRemove, hidden }: 
     // Say what was looked at: marks that count as wrong by themselves are
     // still there, and may be worth a look.
     const marks = counts.multiple + counts.unclear;
-    if (!everything && !kind && marks) {
+    if (query.trim()) toast("info", t("pp.noneInSearch"));
+    else if (!everything && !kind && marks) {
       toast("info", t("grid.idsDone", { n: marks }), { duration: 8000, action: { label: t("grid.showThem"), run: () => { setStopAll(true); nextRef.current(1, true); } } });
     } else toast("success", t(counts.blank ? "grid.nothingLeftBlank" : "grid.nothingLeft", { n: counts.blank }));
   };
@@ -321,12 +338,13 @@ export function AnswerGrid({ examId, refreshKey, onChanged, onRemove, hidden }: 
     <Card>
       {/* The legend is also the filter: press a counter to see only its sheets. */}
       <div className="flex flex-wrap items-center gap-2 border-b border-border p-3 text-xs">
-        {KINDS.map((k) => (
-          <button key={k} type="button" aria-pressed={kind === k} disabled={!counts[k]} title={t(kind === k ? "grid.kindOff" : "grid.kindOn")}
+        {!KINDS.some((k) => counts[k]) && <span className="flex items-center gap-1.5 text-success"><CheckCheck className="size-4" />{t("grid.allClear")}</span>}
+        {KINDS.filter((k) => counts[k]).map((k) => (
+          <button key={k} type="button" aria-pressed={kind === k} title={t(kind === k ? "grid.kindOff" : "grid.kindOn")}
             onClick={() => { setPicked(null); setKind(kind === k ? null : k); if (gridRef.current) gridRef.current.scrollTop = 0; }}
             className={cn("u-press flex h-8 items-center gap-1.5 rounded-full border px-2.5 transition-colors",
-              kind === k ? "border-accent bg-accent-soft font-medium text-accent-strong" : counts[k] ? "border-border hover:bg-surface-2" : "border-transparent text-muted")}>
-            <span className={cn("inline-block size-3.5 rounded-md", KIND_STYLE[k], k === "blank" && "ring-1 ring-inset ring-border-strong")} />{t(`grid.legend.${k}` as TKey)} <b className="tabular">{counts[k]}</b>
+              kind === k ? "border-accent bg-accent-soft font-medium text-accent-strong" : "border-border hover:bg-surface-2")}>
+            <span className={cn("inline-block size-3.5 rounded-md", KIND_STYLE[k], k === "blank" && "ring-1 ring-inset ring-border-strong")} /><b className="font-semibold">{t(`grid.legend.${k}` as TKey)}</b> <span className="tabular">{k === "noid" ? t("grid.papersN", { n: counts[k] }) : t("grid.inPapers", { n: counts[k], m: counts.papers[k] })}</span>
             {kind === k && <X className="size-3.5" />}
           </button>
         ))}
@@ -338,7 +356,7 @@ export function AnswerGrid({ examId, refreshKey, onChanged, onRemove, hidden }: 
           {omr && <Switch label={t("grid.unclearSwitch")} checked={omr.unclear_policy === "wrong"} onChange={(v) => void setUnclear(v)} />}
         </Popover>
         <Button onClick={() => nextProblem(1)} title="Enter"><ArrowDownToLine />{t("grid.nextProblem")} <kbd className="rounded border border-border px-1 text-2xs text-muted">Enter</kbd></Button>
-        <Button disabled={busy} onClick={() => approveAll()}><CheckCheck />{t("grid.approveReady")}</Button>
+        {ready.length > 0 && <Button disabled={busy} title={t("grid.approveReadyHint")} onClick={() => approveAll(ready)}><CheckCheck />{t("grid.approveReady", { n: ready.length })}</Button>}
         </div>
       </div>
 
@@ -395,7 +413,11 @@ export function AnswerGrid({ examId, refreshKey, onChanged, onRemove, hidden }: 
       </div>
       )}
 
-      <div ref={gridRef} tabIndex={0} onKeyDown={onKey} style={{ scrollPaddingInlineStart: NAME_W + SCORE_W }} className="max-h-[calc(100vh-330px)] overflow-auto rounded-b-[inherit] outline-none">
+      {!rows.length && (
+        <div className="flex flex-col items-center gap-3 p-8 text-center text-sm text-muted">{t(query.trim() ? "pp.noMatch" : "pp.noneHere")}
+          <Button onClick={() => { onClearQuery?.(); setKind(null); setOnlyProblems(false); }}>{t("pp.showAll")}</Button></div>
+      )}
+      <div ref={gridRef} hidden={!rows.length} tabIndex={0} onKeyDown={onKey} style={{ scrollPaddingInlineStart: NAME_W + SCORE_W }} className="max-h-[calc(100vh-330px)] overflow-auto rounded-b-[inherit] outline-none">
         <table className="table-fixed border-separate border-spacing-0 text-xs" style={{ width: NAME_W + SCORE_W + (multiV ? versionW : 0) + nq * COL_W }}>
           {/* Fixed column widths: the browser never has to measure thousands of cells. */}
           <colgroup>
@@ -454,7 +476,7 @@ const GridRowView = memo(function GridRowView({ r, ri, selCol, multiV, showCorre
     <tr data-row className="group" style={{ height: ROW_H }}>
       <td className={cn("sticky start-0 z-10 border-b border-border bg-surface px-2 py-1", selCol === "id" && "outline outline-2 -outline-offset-2 outline-accent")}>
         <div className="flex items-center gap-2">
-          <StatusDot status={r.status} />
+          <StatusDot r={r} />
           <button type="button" data-cell={`${ri}:id`} onClick={() => h.selId(ri)}
             className={cn("min-w-0 flex-1 rounded-lg px-2 py-0.5 text-start", r.id_problem ? KIND_STYLE.noid : "hover:bg-surface-2")}
             title={r.id_problem ? t(`flag.${r.id_problem}` as TKey) : undefined}>
@@ -502,10 +524,10 @@ const GridRowView = memo(function GridRowView({ r, ri, selCol, multiV, showCorre
   );
 });
 
-function StatusDot({ status }: { status: GridRow["status"] }) {
+function StatusDot({ r }: { r: GridRow }) {
   const { t } = useI18n();
-  const color = { pending: "bg-border-strong", processed: "bg-success", approved: "bg-accent", needs_review: "bg-amber-500", failed: "bg-danger" }[status];
-  return <span title={t(`sc.status.${status}` as TKey)} className={cn("inline-block size-2.5 shrink-0 rounded-full", color)} />;
+  const color = { pending: "bg-border-strong", processed: "bg-success", approved: "bg-accent", needs_review: "bg-amber-500", failed: "bg-danger" }[r.status];
+  return <span title={t(statusKey(r))} className={cn("inline-block size-2.5 shrink-0 rounded-full", color)} />;
 }
 
 /** Step 1 card: read the model-answer sheet and turn it into the answer key. */

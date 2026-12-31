@@ -35,7 +35,12 @@ A choice is made as on paper: the bubble of the chosen option is shaded
   under it (`ExamHeader`). Opened without an exam, it goes to the last one used.
 - One main (filled) button at a time: the next step. The rest are outlined.
 - A finished set-up step folds to one line (`StepStrip`), so the work itself is
-  on the first screen.
+  on the first screen. When all of them are finished they share one bar
+  (`InBar`), with the next step at its end.
+- A sheet is "read" until it has a score, then "graded" (`statusKey`). A counter
+  says what it counts: "25 questions in 14 papers".
+- A button that would do nothing is not shown; one that acts on many says on
+  how many ("Approve 3 papers").
 - A counter over a list is also its filter: press it to see only what it counts.
 - Settings of a view go in a small panel behind one button (`Popover`), not in
   a row of switches above the data.

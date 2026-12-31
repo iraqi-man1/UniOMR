@@ -593,7 +593,7 @@ export function I18nProvider({ children }: { children: ReactNode }) {
       let s: string = dicts[lang][key] ?? en[key] ?? key;
       if (!vars) return s;
       for (const [k, v] of Object.entries(vars)) s = s.split(`{${k}}`).join(String(v));
-      return lang === "ar" ? arabicCounts(s) : s;
+      return lang === "ar" ? arabicCounts(s) : s.replace(/(?<![\d.,/])1 (paper|question|student|sheet)s\b/g, "1 $1");
     },
     [lang],
   );
