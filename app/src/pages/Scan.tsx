@@ -1,13 +1,14 @@
-import { Columns2, Copy, Eraser, Pencil, Smartphone, Sparkles, Brain, Users, AlertTriangle, ArrowLeft, Bug, Check, ChevronRight, FileUp, KeyRound, Play, RotateCcw, ScanLine, Trash2, ZoomIn, ZoomOut } from "lucide-react";
+import { Columns2, Copy, Eraser, Pencil, Smartphone, Sparkles, Brain, Users, AlertTriangle, ArrowLeft, Bug, Check, ChevronLeft, ChevronRight, FileUp, KeyRound, Play, RotateCcw, ScanLine, Trash2, ZoomIn, ZoomOut } from "lucide-react";
 import { groupLabel, groupTitle } from "@/lib/groups";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ErrorPanel } from "@/components/shell/EngineError";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
+import { Input, Select } from "@/components/ui/input";
 import { ExamHeader } from "@/components/ExamHeader";
-import { StepStrip } from "@/components/StepStrip";
+import { InBar, StepStrip } from "@/components/StepStrip";
 import { examStage } from "@/lib/examstage";
+import { endReviewRound, reviewBack, reviewPlace, searchPapers, sortPapers, statusKey, type PaperSort } from "@/lib/papers";
 import { StudentPicker } from "./StudentPicker";
 import { Badge, Card, EmptyState, PageHeader, Segmented, Spinner, Switch } from "@/components/ui/misc";
 import { PageSkeleton, TableSkeleton } from "@/components/ui/motion";
@@ -80,6 +81,9 @@ function ScanBoard({ examId }: { examId: number }) {
   const [picked, setSelected] = useState<Set<number>>(new Set());
   const [view, setView] = useState<"grid" | "list">("grid");
   const [gridTick, setGridTick] = useState(0);
+  const [query, setQuery] = useState("");
+  const [sort, setSort] = useState<PaperSort>("scan");
+  useEffect(() => { endReviewRound(); }, []);
   const [phone, setPhone] = useState(false);
   // Finished set-up steps fold to one line, so the sheets are on the screen;
   // one of them can be opened again.
@@ -156,9 +160,12 @@ function ScanBoard({ examId }: { examId: number }) {
   };
 
   if (papers.error) return <ErrorPanel error={papers.error} onRetry={papers.reload} />;
-  const shown = filter ? rows.filter((r) => r.status === filter) : rows;
-  // Sheets hidden by the status filter are never deleted or re-read unseen.
+  const shown = sortPapers(searchPapers(filter ? rows.filter((r) => r.status === filter) : rows, query), sort);
+  // Sheets hidden by the filter or the search are never deleted or re-read unseen.
   const selected = new Set(shown.filter((r) => picked.has(r.id)).map((r) => r.id));
+  // Columns nobody has anything in are left out.
+  const serials = rows.some((r) => r.sheet_serial != null);
+  const notes = rows.some((r) => r.unresolved > 0 || r.flags.length > 0 || !!r.error_message);
   const pending = rows.filter((r) => r.status === "pending").map((r) => r.id);
   const failed = rows.filter((r) => r.status === "failed").map((r) => r.id);
 
@@ -166,6 +173,7 @@ function ScanBoard({ examId }: { examId: number }) {
   const setUp = keyDone && rows.length > 0;
   const fold = (k: NonNullable<typeof openStep>) => setUp && openStep !== k;
   const foldPapers = setUp && !pending.length && !failed.length && !chooseAtImport;
+  const bar = setUp && !openStep && foldPapers;
   const folding = (k: NonNullable<typeof openStep>) => ({ folded: fold(k), onOpen: () => setOpenStep(k), onFold: setUp ? () => setOpenStep(null) : undefined });
   const phoneButton = (label: boolean) => (
     <Button data-shortcut="scan.phone" size={label ? "md" : "sm"} variant={label ? "secondary" : "ghost"} className={label ? "" : "px-2"} title={t("mob.button")} aria-label={t("mob.button")}
@@ -175,7 +183,10 @@ function ScanBoard({ examId }: { examId: number }) {
 
   return (
     <>
-      <div className={cn("mb-4 grid items-start gap-4", setUp && !openStep && foldPapers ? "lg:grid-cols-3" : "lg:grid-cols-2 xl:grid-cols-3 lg:max-xl:[&>:last-child]:col-span-2", !setUp && "items-stretch")}>
+      {/* All set up: one line for everything above the sheets. The same tree
+          either way, so a file being read is not lost when a card opens. */}
+      <InBar value={bar}>
+      <div className={cn("mb-4", bar ? "flex flex-wrap rounded-lg border border-border bg-surface" : cn("grid items-start gap-4 lg:grid-cols-2 xl:grid-cols-3", !setUp && "items-stretch"))}>
         {exam.data && <KeySheetCard {...folding("key")} examId={examId} versions={exam.data.version_letters} keyBy={exam.data.key_by} keyedBy={exam.data.keyed_by_version} keyed={exam.data.keyed_questions} total={exam.data.question_count} onSaved={() => { void exam.reload(); void papers.reload(); setGridTick((x) => x + 1); }} />}
         <input ref={fileRef} type="file" multiple accept=".pdf,.png,.jpg,.jpeg,.tif,.tiff,.bmp" className="hidden" onChange={async (e) => {
           const fs = [...(e.target.files ?? [])];
@@ -217,41 +228,53 @@ function ScanBoard({ examId }: { examId: number }) {
         </Card>
         )}
         {exam.data && <ExamStudentsCard {...folding("list")} examId={examId} enrolled={exam.data.enrolled ?? 0} onChanged={() => { void exam.reload(); void papers.reload(); setGridTick((x) => x + 1); }} />}
+        {exam.data && <GradeBar exam={exam.data} rows={rows} busy={progress} onGraded={() => { void exam.reload(); void papers.reload(); setGridTick((x) => x + 1); }} />}
       </div>
-      {exam.data && <GradeBar exam={exam.data} rows={rows} busy={progress} onGraded={() => { void exam.reload(); void papers.reload(); setGridTick((x) => x + 1); }} />}
+      </InBar>
       <SmartBanners examId={examId} rows={rows} onRemove={removePapers} onChanged={() => { void papers.reload(); setGridTick((x) => x + 1); }} />
       <LearnedCard examId={examId} tick={gridTick} busy={progress} onReread={(ids) => void process(ids)} />
       {run && <LiveRun run={run} onStop={job.cancel} onClose={job.dismiss} onReview={() => { job.dismiss(); setView("grid"); }} />}
       {rows.length > 0 ? (
-        <div className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-1"><Segmented value={view} onChange={setView} options={[{ value: "grid", label: t("grid.viewGrid") }, { value: "list", label: t("grid.viewList") }]} />
-          {view === "grid" && <span className="text-xs text-muted">{t("grid.hint")}</span>}</div>
+        <div className="mb-3 flex flex-wrap items-center gap-2">
+          <Segmented value={view} onChange={setView} options={[{ value: "grid", label: t("grid.viewGrid") }, { value: "list", label: t("grid.viewList") }]} />
+          {view === "grid" && <span className="ms-2 text-xs text-muted max-xl:hidden">{t("grid.hint")}</span>}
+          <div className="ms-auto flex flex-wrap items-center gap-2">
+            <Input type="search" data-shortcut="scan.search" className="w-60" dir="auto" aria-label={t("pp.search")} placeholder={t("pp.search")} value={query} onChange={(e) => setQuery(e.target.value)} />
+            <Select className="w-44" aria-label={t("pp.sort")} value={sort} onChange={(e) => setSort(e.target.value as PaperSort)}>
+              <option value="scan">{t("pp.sort.scan")}</option>
+              <option value="name">{t("pp.sort.name")}</option>
+              {rows.some((r) => r.score != null) && <><option value="high">{t("pp.sort.high")}</option><option value="low">{t("pp.sort.low")}</option></>}
+            </Select>
+          </div>
+        </div>
       ) : <p className="text-xs text-muted">{t("sc.importHint")}</p>}
       {view === "grid" ? (
-        <AnswerGrid examId={examId} refreshKey={gridTick} onChanged={() => { void papers.reload(); }} onRemove={(id) => removePapers([id])} hidden={undo.hidden as Set<number>} />
+        <AnswerGrid examId={examId} refreshKey={gridTick} query={query} sort={sort} onClearQuery={() => setQuery("")} onChanged={() => { void papers.reload(); }} onRemove={(id) => removePapers([id])} hidden={undo.hidden as Set<number>} />
       ) : (
       <Card>
         <div className="flex flex-wrap gap-1 border-b border-border px-3 py-2">
           {(["", "needs_review", "failed", "processed", "approved", "pending"] as const).map((s) => (
             <button key={s} type="button" onClick={() => setFilter(s)} className={cn("rounded-full px-3 py-1 text-xs", filter === s ? "bg-accent-soft font-medium text-accent-strong" : "text-muted hover:bg-surface-2")}>
-              {s ? t(`sc.status.${s}` as TKey) : t("sc.filter.all")} <span className="tabular opacity-70">{s ? counts[s] ?? 0 : rows.length}</span>
+              {s ? t(statusKey({ status: s, score: xd.graded_at ? 0 : null })) : t("sc.filter.all")} <span className="tabular">{s ? counts[s] ?? 0 : rows.length}</span>
             </button>
           ))}
         </div>
         {papers.loading && !papers.data ? <TableSkeleton rows={6} cols={5} /> : !shown.length ? (
-          <EmptyState icon={<ScanLine />} title={t("sc.empty")} tip={t("es.rs.tip")} />
+          rows.length ? <EmptyState icon={<ScanLine />} title={t(query ? "pp.noMatch" : "pp.noneHere")} action={<Button onClick={() => { setQuery(""); setFilter(""); }}>{t("pp.showAll")}</Button>} />
+            : <EmptyState icon={<ScanLine />} title={t("sc.empty")} tip={t("es.rs.tip")} />
         ) : (
           <div ref={listRef} className="max-h-[calc(100vh-330px)] overflow-auto">
             <table className="w-full text-sm">
               <thead className="sticky top-0 z-10 bg-surface-2 text-xs text-muted">
                 <tr>
                   <th className="w-8 px-3 py-2"><Checkbox aria-label="all" checked={shown.length > 0 && selected.size === shown.length} indeterminate={selected.size > 0 && selected.size < shown.length} onChange={(v) => setSelected(v ? new Set(shown.map((r) => r.id)) : new Set())} /></th>
-                  {["sc.file", "sc.serial", "sc.student", "sc.score", "sc.flags"].map((k) => <th key={k} className="px-3 py-2 text-start font-medium">{t(k as TKey)}</th>)}
+                  {["sc.student", "pp.status", "sc.score", serials && "sc.serial", notes && "sc.flags"].map((k) => k && <th key={k} className="px-3 py-2 text-start font-medium">{t(k as TKey)}</th>)}
                   <th />
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
-                <VirtualRows items={shown} scrollRef={listRef} colSpan={7} estimate={58}>
-                  {(p) => <PaperLine key={p.id} p={p} examId={examId} checked={selected.has(p.id)} onCheck={(v) => setOne(p.id, v)} onRemove={() => removePapers([p.id])}
+                <VirtualRows items={shown} scrollRef={listRef} colSpan={5 + (serials ? 1 : 0) + (notes ? 1 : 0)} estimate={58}>
+                  {(p) => <PaperLine key={p.id} p={p} serials={serials} notes={notes} examId={examId} checked={selected.has(p.id)} onCheck={(v) => setOne(p.id, v)} onRemove={() => removePapers([p.id])}
                     onDragStart={() => { const v = !selected.has(p.id); drag.current = v; setOne(p.id, v); }} onDragOver={() => { if (drag.current != null) setOne(p.id, drag.current); }}
                     onMenu={(e) => menu(e, [
                       { heading: p.full_name ?? p.file_name },
@@ -280,7 +303,7 @@ function ScanBoard({ examId }: { examId: number }) {
   );
 }
 
-function PaperLine({ p, examId, checked, onCheck, onRemove, onDragStart, onDragOver, onMenu }: { onRemove: () => void; p: PaperRow; examId: number; checked: boolean; onCheck: (v: boolean) => void;
+function PaperLine({ p, serials, notes, examId, checked, onCheck, onRemove, onDragStart, onDragOver, onMenu }: { serials: boolean; notes: boolean; onRemove: () => void; p: PaperRow; examId: number; checked: boolean; onCheck: (v: boolean) => void;
   onDragStart: () => void; onDragOver: () => void; onMenu: (e: React.MouseEvent) => void }) {
   const { t } = useI18n();
   const canReview = p.status !== "pending" && p.status !== "failed";
@@ -288,18 +311,22 @@ function PaperLine({ p, examId, checked, onCheck, onRemove, onDragStart, onDragO
     <tr className={cn("transition-colors", checked ? "bg-accent-soft/70" : "hover:bg-surface-2/60")} onContextMenu={onMenu} onPointerEnter={onDragOver}>
       <td className="cursor-pointer select-none px-3 py-2" onPointerDown={(e) => { if (e.button !== 0) return; e.preventDefault(); onDragStart(); }}>
         <Checkbox aria-label={p.file_name} checked={checked} onChange={onCheck} className="pointer-events-none" /></td>
-      <td className="px-3 py-2"><div className="max-w-56 truncate" dir="ltr">{p.file_name}{p.page_index ? ` · p${p.page_index + 1}` : ""}</div>
-        <Badge tone={STATUS_TONE[p.status]}>{t(`sc.status.${p.status}` as TKey)}</Badge></td>
-      <td className="tabular px-3 py-2 text-muted">{p.sheet_serial ?? "—"}</td>
-      <td className="px-3 py-2"><div dir="auto" className="font-medium">{p.score != null ? <StudentHover paperId={p.id} examId={examId}><span className="decoration-dotted underline-offset-4 hover:underline">{p.full_name ?? "—"}</span></StudentHover> : p.full_name ?? "—"}</div><div className="tabular text-xs text-muted">{p.student_number ?? p.student_number_read ?? ""}</div></td>
+      <td className="px-3 py-2">
+        <div dir="auto" className="font-medium">{p.score != null ? <StudentHover paperId={p.id} examId={examId}><span className="decoration-dotted underline-offset-4 hover:underline">{p.full_name ?? t("rs.unknownStudent")}</span></StudentHover> : p.full_name ?? t("rs.unknownStudent")}</div>
+        <div className="flex gap-2 text-xs text-muted">
+          {(p.student_number ?? p.student_number_read) && <span className="tabular" dir="ltr">{p.student_number ?? p.student_number_read}</span>}
+          <span className="max-w-56 truncate" dir="ltr" title={p.file_name}>{p.file_name}{p.page_index ? ` · p${p.page_index + 1}` : ""}</span>
+        </div></td>
+      <td className="px-3 py-2"><Badge tone={STATUS_TONE[p.status]}>{t(statusKey(p))}</Badge></td>
       <td className="tabular px-3 py-2">{p.score == null ? "—" : <bdi dir="ltr">{p.score} <span className="text-muted">({p.percentage}%)</span></bdi>}</td>
-      <td className="px-3 py-2 text-xs">
+      {serials && <td className="tabular px-3 py-2 text-muted">{p.sheet_serial ?? "—"}</td>}
+      {notes && <td className="px-3 py-2 text-xs">
         <div className="flex flex-wrap gap-1">
           {p.unresolved > 0 && <Badge tone="warning">{p.unresolved} ?</Badge>}
           {p.flags.map((f) => <Badge key={f} tone={p.status === "failed" ? "danger" : "warning"}>{t(`flag.${f}` as TKey)}</Badge>)}
         </div>
         {p.error_message && <div className="mt-0.5 text-danger">{engineText(p.error_message)}</div>}
-      </td>
+      </td>}
       <td className="whitespace-nowrap px-3 py-2 text-end">{canReview && <Button size="sm" variant={p.status === "needs_review" ? "primary" : "ghost"} onClick={() => navigate(`/scan/${examId}/review/${p.id}`)}>{t("sc.review")}<ChevronRight className="rtl:rotate-180" /></Button>}
         <Button size="icon" variant="ghost" className="ms-1 size-8 align-middle text-muted hover:text-danger" title={t("grid.deletePaper")} aria-label={`${t("grid.deletePaper")}: ${p.full_name ?? p.file_name}`} onClick={onRemove}><Trash2 /></Button></td>
     </tr>
@@ -316,6 +343,10 @@ function Review({ examId, paperId }: { examId: number; paperId: number }) {
   const toast = useToast();
   const { data, error, reload, setData } = useAsync(() => api.scan.paper(paperId), [paperId]);
   const exam = useAsync<Exam>(() => api.exams.get(examId), [examId]);
+  const sheets = useAsync(() => api.scan.list(examId), [examId, paperId]);
+  const place = reviewPlace(examId, paperId, sheets.data);
+  const back = reviewBack(examId);
+  const open = (id?: number) => { if (id) navigate(`/scan/${examId}/review/${id}`); };
   const [edits, setEdits] = useState<Record<number, string>>({});
   const [onlyIssues, setOnlyIssues] = useState(true);
   const [focus, setFocus] = useState<number>();
@@ -376,16 +407,17 @@ function Review({ examId, paperId }: { examId: number; paperId: number }) {
         version: ver !== (data.paper.exam_version ?? "") ? ver : undefined });
       setData({ ...data, ...d, image: data.image, bubbles: data.bubbles, id_bubbles: data.id_bubbles, aligned: data.aligned, page_mm: data.page_mm });
       setEdits({});
-      if (!approve) toast("success", t("rv.saved"));
+      if (!approve) { toast("success", t("rv.saved")); void sheets.reload(); }
       else {
         toast("success", t("rv.approved"));
         const all = await api.scan.list(examId);
-        const next = all.find((p) => p.status === "needs_review" && p.id !== paperId);
+        const now = reviewPlace(examId, paperId, all);
         const unnamed = all.filter((p) => p.status === "approved" && !p.student_id && p.flags.includes("student_unknown")).length;
         const graded = !!exam.data?.graded_at;
-        navigate(next ? `/scan/${examId}/review/${next.id}` : `/scan/${examId}`);
+        const next = now?.round ? now.next : undefined;
+        navigate(next ? `/scan/${examId}/review/${next}` : back);
         // The last sheet that needed a look: a small moment, and the next step.
-        if (!next) celebrate({ title: t("rv.allDone"), subtitle: unnamed ? t("rv.allDoneUnnamed", { n: unnamed }) : t(graded ? "rv.allDoneGraded" : "rv.allDoneSub"), actions: [
+        if (!next && now?.round) celebrate({ title: t("rv.allDone"), subtitle: unnamed ? t("rv.allDoneUnnamed", { n: unnamed }) : t(graded ? "rv.allDoneGraded" : "rv.allDoneSub"), actions: [
           graded ? { label: t("ex.results"), to: `/results/${examId}`, primary: true }
             : { label: t("rv.gradeNow"), to: `/scan/${examId}`, press: "scan.grade", primary: true },
         ] });
@@ -411,9 +443,16 @@ function Review({ examId, paperId }: { examId: number; paperId: number }) {
   return (
     <div className="flex h-[calc(100vh-4rem)] flex-col">
       <div className="mb-3 flex flex-wrap items-center gap-2">
-        <Button data-shortcut="review.back" variant="ghost" onClick={() => navigate(`/scan/${examId}`)}><ArrowLeft className="rtl:rotate-180" />{t("rv.back")}</Button>
+        <Button data-shortcut="review.back" variant="ghost" onClick={() => navigate(back)}><ArrowLeft className="rtl:rotate-180" />{t("rv.back")}</Button>
         <h1 className="text-lg font-semibold">{t("rv.title")} #{paperId}</h1>
-        <Badge tone={STATUS_TONE[data.paper.status]}>{t(`sc.status.${data.paper.status}` as TKey)}</Badge>
+        {place && place.total > 1 && (
+          <div className="flex items-center gap-1">
+            <Button data-shortcut="review.prev" size="icon" variant="ghost" className="size-8" disabled={!place.prev || busy} title={t("rv.prev")} aria-label={t("rv.prev")} onClick={() => open(place.prev)}><ChevronLeft className="rtl:rotate-180" /></Button>
+            <span className="tabular whitespace-nowrap text-sm text-muted" aria-live="polite">{t(place.round ? "rv.left" : "rv.place", { n: place.n, total: place.total })}</span>
+            <Button data-shortcut="review.next" size="icon" variant="ghost" className="size-8" disabled={!place.next || busy} title={t(place.round ? "rv.skip" : "rv.next")} aria-label={t(place.round ? "rv.skip" : "rv.next")} onClick={() => open(place.next)}><ChevronRight className="rtl:rotate-180" /></Button>
+          </div>
+        )}
+        <Badge tone={STATUS_TONE[data.paper.status]}>{t(statusKey({ status: data.paper.status, score: data.result?.score }))}</Badge>
         {data.paper.flags.map((f) => <Badge key={f} tone="warning">{t(`flag.${f}` as TKey)}</Badge>)}
         <span className="flex-1" />
         <Button size="sm" variant={zoom ? "subtle" : "ghost"} aria-pressed={zoom} title="Z" onClick={() => setZoom((z) => !z)}>{zoom ? <ZoomOut /> : <ZoomIn />}{t("live.zoom")}</Button>
