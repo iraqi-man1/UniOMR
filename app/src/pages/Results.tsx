@@ -24,6 +24,7 @@ import { useAsync } from "@/lib/useAsync";
 import { cn } from "@/lib/utils";
 import { ExamHeader } from "@/components/ExamHeader";
 import { NoExams } from "./Scan";
+import { SheetPeek } from "./SheetPeek";
 import { QuestionHover, StudentHover, forgetCards } from "./StudentCard";
 import { BoxPlotCard, CurveDialog, KeySuspectBanner, PresentButton, ReliabilityCard } from "./ResultsExtras";
 import { Hint } from "@/components/ui/hint";
@@ -377,6 +378,12 @@ function StudentDialog({ row, list, onPick, onClose }: { row: ResultRow; list: R
   const { t, lang } = useI18n();
   const toast = useToast();
   const { data } = useAsync<StudentResult>(() => api.results.student(row.paper_id), [row.paper_id]);
+  // The question shown on the sheet's picture; none = the whole sheet.
+  const [shown, setShown] = useState<{ paper: number; q: number } | null>(null);
+  const q = shown?.paper === row.paper_id ? shown.q : null;
+  const pick = (n: number) => setShown(q === n ? null : { paper: row.paper_id, q: n });
+  const wrong = (data?.answers ?? []).filter((a) => a.outcome && a.outcome !== "correct" && a.outcome !== "dropped");
+  const at = data?.answers.find((a) => a.question === q);
   const i = list.findIndex((r) => r.paper_id === row.paper_id);
   const prev = i > 0 ? list[i - 1] : undefined, next = i >= 0 && i < list.length - 1 ? list[i + 1] : undefined;
   useEffect(() => {
@@ -391,7 +398,7 @@ function StudentDialog({ row, list, onPick, onClose }: { row: ResultRow; list: R
     return () => window.removeEventListener("keydown", k);
   }, [prev, next, onPick]);
   return (
-    <Dialog open onClose={onClose} title={<span dir="auto">{row.full_name ?? t("rs.unknownStudent")}</span>} className="w-[min(94vw,760px)]"
+    <Dialog open onClose={onClose} title={<span dir="auto">{row.full_name ?? t("rs.unknownStudent")}</span>} className="w-[min(94vw,960px)]"
       footer={<>
         {list.length > 1 && i >= 0 && (
           <span className="me-auto flex items-center gap-1.5">
@@ -407,23 +414,47 @@ function StudentDialog({ row, list, onPick, onClose }: { row: ResultRow; list: R
           catch (e) { toast("error", (e as Error).message); }
         }}><FileText />PDF</Button>
       </>}>
-      <div key={row.paper_id} className="u-fade">
-        <div className="mb-3 flex flex-wrap gap-4 text-sm">
-          <span>{t("sc.score")}: <bdi dir="ltr" className="tabular"><b>{row.score} / {row.max_score}</b> ({row.percentage}%)</bdi></span>
-          <span dir="auto">{row.grade}</span><span>{t("rs.rank")} {row.rank}</span>
-        </div>
-        {!data ? <TableSkeleton rows={8} cols={5} /> : (
-          <div className="grid grid-cols-[repeat(auto-fill,minmax(120px,1fr))] gap-1.5 text-xs">
-            {data.answers.map((a) => (
-              <div key={a.question} className={cn("flex items-center gap-2 rounded border px-2 py-1",
-                a.outcome === "correct" ? "border-success/30 bg-success-soft" : a.outcome === "blank" ? "border-border" : a.outcome ? "border-danger/30 bg-danger-soft" : "border-border")}>
-                <span className="tabular w-6 font-semibold text-muted">{a.question}</span>
-                <span className="font-semibold">{a.answer || "–"}</span>
-                <span className="ms-auto text-muted">{a.key}</span>
-              </div>
-            ))}
+      <div key={row.paper_id} className="u-fade grid items-start gap-5 md:grid-cols-[minmax(0,1fr)_300px]">
+        <div className="min-w-0">
+          <div className="mb-4 flex flex-wrap items-baseline gap-x-4 gap-y-1 text-sm">
+            <span>{t("sc.score")}: <bdi dir="ltr" className="tabular"><b className="text-base">{row.score} / {row.max_score}</b> ({row.percentage}%)</bdi></span>
+            <span dir="auto">{row.grade}</span><span className="text-muted">{t("rs.rank")} {row.rank}</span>
           </div>
-        )}
+          {!data ? <TableSkeleton rows={8} cols={3} /> : (
+            <>
+              <h3 className="mb-2 text-sm font-semibold">{wrong.length ? t("sd2.wrong", { n: wrong.length }) : t("sd2.noWrong")}</h3>
+              {wrong.length > 0 && (
+                <ul className="mb-5 max-h-64 divide-y divide-border overflow-auto rounded-lg border border-border">
+                  {wrong.map((a) => (
+                    <li key={a.question}>
+                      <button type="button" aria-pressed={q === a.question} onClick={() => pick(a.question)}
+                        className={cn("flex w-full items-center gap-4 px-3 py-2 text-start text-sm", q === a.question ? "bg-accent-soft" : "hover:bg-surface-2")}>
+                        <span className="tabular w-14 shrink-0 font-semibold">{t("rs.q")} {a.question}</span>
+                        <span className="flex-1">{a.answer ? <>{t("sd2.chose")} <b className="text-danger">{a.answer}</b></> : <span className="text-muted">{t("sd2.blank")}</span>}</span>
+                        <span>{t("sd2.right")} <b className="text-success">{a.key}</b></span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <h3 className="mb-2 text-sm font-semibold">{t("sd2.all")}</h3>
+              <div dir="ltr" className="grid grid-cols-[repeat(auto-fill,minmax(62px,1fr))] gap-1.5 text-xs">
+                {data.answers.map((a) => {
+                  const what = a.outcome === "correct" ? `${a.answer || "–"} ✓` : a.outcome === "dropped" ? t("ex.policy.dropped") : `${a.answer ? `${t("sd2.chose")} ${a.answer}` : t("sd2.blank")}${a.key ? ` · ${t("sd2.right")} ${a.key}` : ""}`;
+                  return (
+                    <button key={a.question} type="button" aria-pressed={q === a.question} aria-label={`${t("rs.q")} ${a.question}: ${what}`} title={what} onClick={() => pick(a.question)}
+                      className={cn("flex items-center justify-between rounded border px-2 py-1", q === a.question && "outline outline-2 outline-accent",
+                        a.outcome === "correct" ? "border-success/30 bg-success-soft" : a.outcome === "blank" || a.outcome === "dropped" || !a.outcome ? "border-border" : "border-danger/30 bg-danger-soft")}>
+                      <span className="tabular text-muted">{a.question}</span><b>{a.answer || "–"}</b>
+                    </button>
+                  );
+                })}
+              </div>
+              <p className="mt-2 text-xs text-muted">{t("sd2.hint")}</p>
+            </>
+          )}
+        </div>
+        <SheetPeek paperId={row.paper_id} height={410} focus={q == null ? { kind: "page" } : { kind: "q", q }} value={at?.answer} keyLetters={at?.key} />
       </div>
     </Dialog>
   );

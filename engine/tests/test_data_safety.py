@@ -203,3 +203,29 @@ def test_scores_without_a_student_are_reported(svc):
     layout["id_fields"] = []
     svc.db.execute("UPDATE sheet_layouts SET layout_json = ? WHERE id = ?", (json.dumps(layout), row["id"]))
     assert call(svc, "results.summary", exam_id=exam["id"])["no_student"] == []
+
+
+def test_a_template_is_printed_only_after_a_print(svc, tmp_path):
+    tpl = call(svc, "templates.create", name="T", question_count=10, options=4)
+    exam = call(svc, "exams.create", name="E", template_id=tpl["id"])
+    assert call(svc, "templates.get", id=tpl["id"])["printed"] is False  # the exam only locks the layout
+    call(svc, "exams.export_sheets", id=exam["id"], copies=2, out_path=str(tmp_path / "s.pdf"))
+    assert call(svc, "templates.get", id=tpl["id"])["printed"] is True
+
+
+def test_exam_sheet_preview_is_the_locked_sheet(svc):
+    tpl = call(svc, "templates.create", name="T", question_count=10, options=4)
+    exam = call(svc, "exams.create", name="E", template_id=tpl["id"])
+    before = call(svc, "exams.sheet_preview", id=exam["id"], dpi=60)["png_base64"]
+    other = call(svc, "templates.create", name="Other", question_count=40, options=5)
+    call(svc, "templates.update", id=tpl["id"], design=call(svc, "templates.get", id=other["id"])["design"])
+    assert call(svc, "exams.sheet_preview", id=exam["id"], dpi=60)["png_base64"] == before
+
+
+def test_preview_with_a_typed_profile_saves_nothing(svc):
+    design = call(svc, "designer.default_design", question_count=10, options=4)
+    plain = call(svc, "designer.preview", design=design, dpi=60)["png_base64"]
+    typed = call(svc, "designer.preview", design=design, dpi=60, profile={"university_name": "Test University"})["png_base64"]
+    assert typed != plain
+    assert call(svc, "profile.get")["university_name"] == ""
+    assert call(svc, "designer.preview", design=design, dpi=60)["png_base64"] == plain

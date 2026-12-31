@@ -1,4 +1,4 @@
-import { ArrowDownToLine, Check, CheckCheck, Eye, FileCheck2, FileUp, KeyRound, RotateCcw } from "lucide-react";
+import { ArrowDownToLine, Check, CheckCheck, Eraser, Eye, FileCheck2, FileUp, KeyRound, RotateCcw, SlidersHorizontal, Trash2, X } from "lucide-react";
 import { clsx } from "clsx";
 import { groupLabel, groupTitle } from "@/lib/groups";
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
@@ -6,7 +6,9 @@ import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { Select } from "@/components/ui/input";
 import { Badge, Card, Segmented, Spinner, Switch } from "@/components/ui/misc";
+import { Popover } from "@/components/ui/popover";
 import { useToast } from "@/components/ui/toast";
+import { useClearKey } from "@/lib/clearkey";
 import { api, fileToBase64, isTauri, pickOpenPaths } from "@/lib/engine";
 import { useI18n, type TKey } from "@/lib/i18n";
 import { engineText } from "@/lib/enginetext";
@@ -35,12 +37,19 @@ export const KIND_STYLE: Record<CellKind | "noid", string> = {
 };
 
 type Sel = { row: number; col: number | "id" } | null;
+/** What the counters above the grid count, and filter by. */
+type Kind = "multiple" | "unclear" | "noid" | "blank" | "edited";
+const KINDS: Kind[] = ["multiple", "unclear", "noid", "blank", "edited"];
+const hasKind = (r: GridRow, k: Kind) => (k === "noid" ? !!r.id_problem : r.cells.some((c) => c.k === k));
 
-export function AnswerGrid({ examId, refreshKey, onChanged }: { examId: number; refreshKey: number; onChanged: () => void }) {
+export function AnswerGrid({ examId, refreshKey, onChanged, onRemove, hidden }: {
+  examId: number; refreshKey: number; onChanged: () => void; onRemove?: (id: number) => void; /** Being deleted (can still be undone). */ hidden?: Set<number>;
+}) {
   const { t } = useI18n();
   const toast = useToast();
   const [data, setData] = useState<AnswerGridData>();
   const [onlyProblems, setOnlyProblems] = useState(false);
+  const [kindPick, setKind] = useState<Kind | null>(null);
   const [showCorrect, setShowCorrect] = useState(false);
   const [stopAll, setStopAllState] = useState(() => storageGet("uniomr.grid.stopAll") === "1");
   const setStopAll = (v: boolean) => { setStopAllState(v); storageSet("uniomr.grid.stopAll", v ? "1" : "0"); };
@@ -119,21 +128,26 @@ export function AnswerGrid({ examId, refreshKey, onChanged }: { examId: number; 
 
   const hasProblem = (r: GridRow) => r.status === "needs_review" || r.status === "failed" || !!r.id_problem || r.cells.some((c) => c.k === "multiple" || c.k === "unclear");
   // The sheet being edited stays in the list until you move on from it.
-  const rows = useMemo(() => (data ? (onlyProblems ? data.rows.filter((r) => r.id === picked?.id || hasProblem(r)) : data.rows) : []), [data, onlyProblems, picked?.id]);
+  const all = useMemo(() => (data?.rows ?? []).filter((r) => !hidden?.has(r.id)), [data, hidden]);
+  const counts = useMemo(() => {
+    const c: Record<Kind, number> = { multiple: 0, unclear: 0, blank: 0, edited: 0, noid: 0 };
+    for (const r of all) {
+      if (r.id_problem) c.noid++;
+      for (const x of r.cells) if (x.k in c) c[x.k as Kind]++;
+    }
+    return c;
+  }, [all]);
+  // A counter that reaches zero lets go of the list by itself.
+  const kind = kindPick && counts[kindPick] ? kindPick : null;
+  useEffect(() => { if (data && kindPick && !kind) setKind(null); }, [data, kindPick, kind]);
+  const rows = useMemo(() => (kind || onlyProblems ? all.filter((r) => r.id === picked?.id || (kind ? hasKind(r, kind) : hasProblem(r))) : all), [all, kind, onlyProblems, picked?.id]);
   const selIndex = picked ? rows.findIndex((r) => r.id === picked.id) : -1;
   const sel: Sel = picked && selIndex >= 0 ? { row: selIndex, col: picked.col } : null;
   const setSel = (s: Sel) => setPicked(s && rows[s.row] ? { id: rows[s.row].id, col: s.col } : null);
-  const counts = useMemo(() => {
-    const c = { multiple: 0, unclear: 0, blank: 0, edited: 0, noid: 0 };
-    for (const r of data?.rows ?? []) {
-      if (r.id_problem) c.noid++;
-      for (const x of r.cells) if (x.k in c) c[x.k as keyof typeof c]++;
-    }
-    return c;
-  }, [data]);
+  const nextRef = useRef<(dir: 1 | -1, everything: boolean) => void>(() => {});
 
   if (!data) return <div className="flex justify-center py-16"><Spinner /></div>;
-  if (!data.rows.length) return null;
+  if (!all.length) return null;
 
   const replaceRow = (row: GridRow) => setData((d) => (d ? { ...d, rows: d.rows.map((r) => (r.id === row.id ? row : r)) } : d));
   const selRow = sel ? rows[sel.row] : undefined;
@@ -174,10 +188,14 @@ export function AnswerGrid({ examId, refreshKey, onChanged }: { examId: number; 
   // Enter: jump to the next thing that needs a decision (a wrong / unclear
   // student number, several options shaded, an unclear mark), sheet by sheet.
   // By default only a wrong / unreadable student number stops you: several
-  // options or none count as wrong without asking.
-  const problemAt = (r: GridRow, col: number | "id") =>
-    col === "id" ? !!r.id_problem && r.status !== "failed" : stopAll && r.status !== "failed" && ["multiple", "unclear"].includes(r.cells[col]?.k);
-  const nextProblem = (dir: 1 | -1 = 1) => {
+  // options or none count as wrong without asking. With a counter pressed it
+  // goes through that kind only.
+  const problemAt = (r: GridRow, col: number | "id", everything: boolean) => {
+    if (r.status === "failed") return false;
+    if (kind) return kind === "noid" ? col === "id" && !!r.id_problem : col !== "id" && r.cells[col]?.k === kind;
+    return col === "id" ? !!r.id_problem : everything && ["multiple", "unclear"].includes(r.cells[col]?.k);
+  };
+  const nextProblem = (dir: 1 | -1 = 1, everything = stopAll) => {
     const nq = data.questions.length;
     const flat = (ri: number, c: number | "id") => ri * (nq + 1) + (c === "id" ? 0 : c + 1);
     const total = rows.length * (nq + 1);
@@ -186,7 +204,7 @@ export function AnswerGrid({ examId, refreshKey, onChanged }: { examId: number; 
       const i = (((start + dir * k) % total) + total) % total;
       const ri = Math.floor(i / (nq + 1)), c = i % (nq + 1);
       const col: number | "id" = c === 0 ? "id" : c - 1;
-      if (problemAt(rows[ri], col)) {
+      if (problemAt(rows[ri], col, everything)) {
         setSel(col === "id" ? { row: ri, col: "id" } : { row: ri, col });
         if (col === "id") setIdDraft(rows[ri].student_number ?? rows[ri].student_number_read ?? "");
         // keep the cell in view
@@ -206,8 +224,14 @@ export function AnswerGrid({ examId, refreshKey, onChanged }: { examId: number; 
         return;
       }
     }
-    toast("success", t("grid.noMoreProblems"));
+    // Say what was looked at: marks that count as wrong by themselves are
+    // still there, and may be worth a look.
+    const marks = counts.multiple + counts.unclear;
+    if (!everything && !kind && marks) {
+      toast("info", t("grid.idsDone", { n: marks }), { duration: 8000, action: { label: t("grid.showThem"), run: () => { setStopAll(true); nextRef.current(1, true); } } });
+    } else toast("success", t(counts.blank ? "grid.nothingLeftBlank" : "grid.nothingLeft", { n: counts.blank }));
   };
+  nextRef.current = nextProblem;
   const ensureVisible = (ri: number, col: number | "id") => {
     const g = gridRef.current;
     if (!g) return;
@@ -294,30 +318,35 @@ export function AnswerGrid({ examId, refreshKey, onChanged }: { examId: number; 
   };
 
   return (
-    <Card className="overflow-hidden">
-      {/* Legend + actions */}
+    <Card>
+      {/* The legend is also the filter: press a counter to see only its sheets. */}
       <div className="flex flex-wrap items-center gap-2 border-b border-border p-3 text-xs">
-        {([["multiple", "grid.legend.multiple", counts.multiple], ["unclear", "grid.legend.unclear", counts.unclear], ["noid", "grid.legend.noid", counts.noid],
-          ["blank", "grid.legend.blank", counts.blank], ["edited", "grid.legend.edited", counts.edited]] as const).map(([k, label, n]) => (
-          <span key={k} className="flex items-center gap-1.5 rounded-full border border-border px-2.5 py-1">
-            <span className={cn("inline-block size-3.5 rounded-md", KIND_STYLE[k], k === "blank" && "ring-1 ring-inset ring-border-strong")} />{t(label as TKey)} <b className="tabular">{n}</b>
-          </span>
+        {KINDS.map((k) => (
+          <button key={k} type="button" aria-pressed={kind === k} disabled={!counts[k]} title={t(kind === k ? "grid.kindOff" : "grid.kindOn")}
+            onClick={() => { setPicked(null); setKind(kind === k ? null : k); if (gridRef.current) gridRef.current.scrollTop = 0; }}
+            className={cn("u-press flex h-8 items-center gap-1.5 rounded-full border px-2.5 transition-colors",
+              kind === k ? "border-accent bg-accent-soft font-medium text-accent-strong" : counts[k] ? "border-border hover:bg-surface-2" : "border-transparent text-muted")}>
+            <span className={cn("inline-block size-3.5 rounded-md", KIND_STYLE[k], k === "blank" && "ring-1 ring-inset ring-border-strong")} />{t(`grid.legend.${k}` as TKey)} <b className="tabular">{counts[k]}</b>
+            {kind === k && <X className="size-3.5" />}
+          </button>
         ))}
-        <span className="flex-1" />
+        <div className="ms-auto flex flex-wrap gap-2">
+        <Popover label={t("grid.viewOptions")} icon={<SlidersHorizontal />}>
+          <Switch label={t("grid.onlyProblems")} checked={onlyProblems} onChange={setOnlyProblems} />
+          <Switch label={t("grid.showCorrect")} checked={showCorrect} onChange={setShowCorrect} />
+          <Switch label={t("grid.stopAll")} checked={stopAll} onChange={setStopAll} />
+          {omr && <Switch label={t("grid.unclearSwitch")} checked={omr.unclear_policy === "wrong"} onChange={(v) => void setUnclear(v)} />}
+        </Popover>
         <Button onClick={() => nextProblem(1)} title="Enter"><ArrowDownToLine />{t("grid.nextProblem")} <kbd className="rounded border border-border px-1 text-2xs text-muted">Enter</kbd></Button>
         <Button disabled={busy} onClick={() => approveAll()}><CheckCheck />{t("grid.approveReady")}</Button>
-      </div>
-      <div className="flex flex-wrap items-center gap-x-6 gap-y-1 border-b border-border px-3 py-1.5">
-        <Switch label={t("grid.onlyProblems")} checked={onlyProblems} onChange={setOnlyProblems} />
-        <Switch label={t("grid.showCorrect")} checked={showCorrect} onChange={setShowCorrect} />
-        <Switch label={t("grid.stopAll")} checked={stopAll} onChange={setStopAll} />
-        {omr && <Switch label={t("grid.unclearSwitch")} checked={omr.unclear_policy === "wrong"} onChange={(v) => void setUnclear(v)} />}
+        </div>
       </div>
 
       {/* Editing bar: the student's own sheet zoomed to the selected cell, and
           big buttons to decide the answer (or who the sheet belongs to). */}
-      <div className={cn("flex min-h-14 flex-col gap-3 border-b border-border bg-accent-soft/40 px-4 py-3 text-sm lg:flex-row lg:items-start", !sel && "py-2")}>
-        {sel && selRow && selRow.status !== "failed" && selRow.status !== "pending" && (
+      {sel && selRow && (
+      <div className="flex min-h-14 flex-col gap-3 border-b border-border bg-accent-soft/40 px-4 py-3 text-sm lg:flex-row lg:items-start">
+        {selRow.status !== "failed" && selRow.status !== "pending" && (
           <div key={selRow.id} className="u-scale-in w-full shrink-0 lg:order-last lg:w-[min(46%,600px)]">
             <SheetPeek paperId={selRow.id} focus={sel.col === "id" ? { kind: "id" } : { kind: "q", q: data.questions[sel.col].q }}
               value={sel.col === "id" ? undefined : selCell?.v ?? (selCell?.k === "unclear" ? null : undefined)}
@@ -325,13 +354,14 @@ export function AnswerGrid({ examId, refreshKey, onChanged }: { examId: number; 
           </div>
         )}
         <div className="flex min-w-0 flex-1 flex-wrap items-center gap-3">
-        {!sel || !selRow ? <span className="text-muted">{t("grid.hint")}</span> : sel.col === "id" ? (
+        {sel.col === "id" ? (
           <>
             <div className="w-full">
               <div className="font-medium" dir="auto">{selRow.full_name ?? t("rs.unknownStudent")}</div>
               {selRow.id_problem && <div className="text-xs text-violet-700 dark:text-violet-300">{t(`flag.${selRow.id_problem}` as TKey)}</div>}
             </div>
             <StudentPicker initial={idDraft} read={selRow.student_number_read} onPick={(n) => saveId(selRow, n)} onNext={() => nextProblem(1)} examId={examId} />
+            {onRemove && <Button size="sm" variant="danger" onClick={() => { setPicked(null); onRemove(selRow.id); }}><Trash2 />{t("grid.deletePaper")}</Button>}
           </>
         ) : (
           <>
@@ -363,8 +393,9 @@ export function AnswerGrid({ examId, refreshKey, onChanged }: { examId: number; 
         )}
         </div>
       </div>
+      )}
 
-      <div ref={gridRef} tabIndex={0} onKeyDown={onKey} style={{ scrollPaddingInlineStart: NAME_W + SCORE_W }} className="max-h-[calc(100vh-380px)] overflow-auto outline-none">
+      <div ref={gridRef} tabIndex={0} onKeyDown={onKey} style={{ scrollPaddingInlineStart: NAME_W + SCORE_W }} className="max-h-[calc(100vh-330px)] overflow-auto rounded-b-[inherit] outline-none">
         <table className="table-fixed border-separate border-spacing-0 text-xs" style={{ width: NAME_W + SCORE_W + (multiV ? versionW : 0) + nq * COL_W }}>
           {/* Fixed column widths: the browser never has to measure thousands of cells. */}
           <colgroup>
@@ -531,6 +562,7 @@ export function KeySheetCard({ folded, onOpen, onFold, examId, keyed, total, onS
       toast("error", (e as Error).message);
     }
   };
+  const clear = useClearKey(examId, onSaved);
   const done = versions.every((v) => (keyedBy?.[v] ?? (v === "A" ? keyed : 0)) === total) && total > 0;
 
   return (
@@ -576,6 +608,7 @@ export function KeySheetCard({ folded, onOpen, onFold, examId, keyed, total, onS
       <div className="flex flex-wrap gap-2">
         <Button variant={done ? "secondary" : "primary"} size="lg" onClick={pick} disabled={busy}>{busy ? <Spinner /> : done ? <RotateCcw /> : <FileUp />}{versions.length > 1 ? t("grid.uploadKeyFor", { f: label(target) }) : done ? t("grid.replaceKey") : t("grid.uploadKey")}</Button>
         <Button variant="ghost" onClick={() => navigate(`/exams/${examId}`)}>{t("grid.typeKey")}</Button>
+        {(keyedBy?.[target] ?? (target === "A" ? keyed : 0)) > 0 && <Button variant="ghost" className="text-danger" onClick={() => void clear(target, versions.length > 1 ? label(target) : undefined)}><Eraser />{t("ex.clearKey")}</Button>}
       </div>
       <ProgressLine value={work} label={t("prog.readingKey")} />
     </Card>

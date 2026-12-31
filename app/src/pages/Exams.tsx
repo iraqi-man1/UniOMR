@@ -1,4 +1,4 @@
-import { CheckCircle2, Archive, ArchiveRestore, BarChart3, Calculator, ClipboardList, Folder, FolderOpen, FolderPlus, Folders, Inbox, Pencil, Copy, FileDown, Plus, ScanLine, Trash2, UserPlus, Wrench, X } from "lucide-react";
+import { CheckCircle2, ChevronDown, Eraser, MoreHorizontal, Archive, ArchiveRestore, BarChart3, Calculator, ClipboardList, Folder, FolderOpen, FolderPlus, Folders, Inbox, Pencil, Copy, FileDown, Plus, ScanLine, Trash2, UserPlus, Wrench, X } from "lucide-react";
 import { groupLabel, groupTitle } from "@/lib/groups";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ErrorPanel } from "@/components/shell/EngineError";
@@ -14,6 +14,8 @@ import { api, EngineError, saveGenerated } from "@/lib/engine";
 import { useI18n, type TKey } from "@/lib/i18n";
 import { navigate, navigateMorph, requestLeave } from "@/lib/router";
 import { useUnsavedGuard } from "@/lib/guard";
+import { useClearKey } from "@/lib/clearkey";
+import { SheetThumb } from "@/components/SheetThumb";
 import { useOnUndone, useUndo } from "@/lib/undo";
 import type { Exam, ExamFolder, GradeBand, KeyPolicy, KeyQuestion } from "@/lib/types";
 import { useAsync } from "@/lib/useAsync";
@@ -142,7 +144,8 @@ function ExamList() {
                   <td className="tabular px-3 py-2.5">{e.papers}</td>
                   <td className="px-3 py-2.5 max-xl:hidden">{e.review ? <Badge tone="warning">{e.review}</Badge> : "—"}</td>
                   <td className="tabular px-3 py-2.5">{e.average_percentage == null ? "—" : `${e.average_percentage}%`}</td>
-                  <td className="px-3 py-2"><NextStep e={e} /></td>
+                  <td className="whitespace-nowrap px-3 py-2"><span className="flex items-center justify-between gap-1"><NextStep e={e} />
+                    <Button size="icon" variant="ghost" className="ms-auto size-8 text-muted" title={t("ex.more")} aria-label={`${t("ex.more")}: ${e.name}`} onClick={(ev) => { ev.stopPropagation(); examMenu(ev, e); }}><MoreHorizontal /></Button></span></td>
                 </tr>
               ))}
             </tbody>
@@ -232,6 +235,7 @@ export function NewExamDialog({ onClose, folderId = null, folders = [] }: { onCl
   const usable = (templates.data ?? []).filter((x) => x.error_count === 0);
   // Students added to the sheet in the designer come along with the exam.
   const [withRoster, setWithRoster] = useState(true);
+  const [more, setMore] = useState(false);
   const roster = usable.find((x) => x.id === form.template_id)?.roster ?? 0;
   useEffect(() => {
     if (!form.template_id && usable.length) setForm((f) => ({ ...f, template_id: usable[0].id }));
@@ -245,26 +249,46 @@ export function NewExamDialog({ onClose, folderId = null, folders = [] }: { onCl
       onClose();
       navigate(`/exams/${e.id}`);
     } catch (e) {
-      if (e instanceof EngineError && e.code === "validation") setErrors(e.data as Record<string, string>);
-      else setMsg((e as Error).message);
+      if (e instanceof EngineError && e.code === "validation") {
+        const data = (e.data ?? {}) as Record<string, string>;
+        setErrors(data);
+        const other = Object.entries(data).filter(([k]) => k !== "name").map(([, m]) => m);
+        if (other.length || !data.name) setMsg(other.join("; ") || e.message);
+      } else setMsg((e as Error).message);
     } finally {
       setBusy(false);
     }
   };
   return (
-    <Dialog open onClose={onClose} title={t("ex.new")}
+    <Dialog open onClose={onClose} title={t("ex.new")} className="w-[min(94vw,620px)]"
       footer={<><Button variant="ghost" onClick={onClose}>{t("common.cancel")}</Button><Button variant="primary" disabled={busy || !form.name.trim() || !form.template_id} onClick={create}>{busy && <Spinner />}{t("common.create")}</Button></>}>
       {templates.data && !usable.length ? <p className="text-sm text-muted">{t("ex.noTemplates")}</p> : (
         <form className="grid gap-3 sm:grid-cols-2" onSubmit={(e) => { e.preventDefault(); void create(); }}>
           <Field label={t("ex.name")} htmlFor="ne-name" error={errors.name} className="sm:col-span-2">
             <Input id="ne-name" dir="auto" autoFocus value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
           </Field>
-          <Field label={t("ex.template")} htmlFor="ne-tpl" className="sm:col-span-2">
-            <Select id="ne-tpl" value={form.template_id} onChange={(e) => setForm({ ...form, template_id: Number(e.target.value) })}>
-              {usable.map((x) => <option key={x.id} value={x.id}>{x.name} · {x.question_count} / {x.max_options}</option>)}
-            </Select>
-          </Field>
+          <fieldset className="min-w-0 sm:col-span-2">
+            <legend className="mb-1.5 text-sm font-medium">{t("ex.template")}</legend>
+            <div className="-m-1 grid max-h-[340px] grid-cols-2 gap-2 overflow-auto p-1 sm:grid-cols-3">
+              {usable.map((x) => {
+                const on = x.id === form.template_id;
+                return (
+                  <label key={x.id} className={cn("relative flex cursor-pointer flex-col items-center gap-2 rounded-lg border p-2.5 text-center transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring", on ? "border-accent bg-accent-soft" : "border-border hover:bg-surface-2")}>
+                    <input type="radio" name="ne-tpl" className="sr-only" checked={on} onChange={() => setForm({ ...form, template_id: x.id })} />
+                    <span className="flex h-28 items-center"><SheetThumb tp={x} className={x.orientation === "landscape" ? "w-28" : "h-28"} /></span>
+                    <span className="line-clamp-2 text-xs font-medium leading-snug" dir="auto">{x.name}</span>
+                    <span className="text-2xs text-muted">{t("ex.nQuestions", { n: x.question_count })} · {t("tpl.nOptions", { n: x.max_options })}</span>
+                  </label>
+                );
+              })}
+            </div>
+          </fieldset>
           {roster > 0 && <div className="sm:col-span-2"><Switch label={t("ros.withExam", { n: roster })} checked={withRoster} onChange={setWithRoster} /></div>}
+          <button type="button" aria-expanded={more} onClick={() => setMore(!more)} className="flex items-center gap-2 rounded-md py-1 text-start text-sm font-medium text-accent-strong sm:col-span-2">
+            <ChevronDown className={cn("size-4 transition-transform", !more && "-rotate-90 rtl:rotate-90")} />{t("ex.optional")}
+            {!more && <span className="truncate text-xs font-normal text-muted">{form.academic_year} · {t(`arc.term.${form.term}` as TKey)}</span>}
+          </button>
+          {more && <>
           <Field label={t("ex.date")} htmlFor="ne-date"><DateInput id="ne-date" value={form.exam_date} onChange={(v) => setForm({ ...form, exam_date: v })} /></Field>
           <Field label={t("ex.code")} htmlFor="ne-code"><Input id="ne-code" dir="auto" value={form.exam_code} onChange={(e) => setForm({ ...form, exam_code: e.target.value })} /></Field>
           <Field label={t("arc.year")}>
@@ -286,6 +310,7 @@ export function NewExamDialog({ onClose, folderId = null, folders = [] }: { onCl
             </Field>
           )}
           <Field label={t("ex.description")} htmlFor="ne-desc" className="sm:col-span-2"><Textarea id="ne-desc" dir="auto" rows={2} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} /></Field>
+          </>}
           {msg && <p className="text-xs text-danger sm:col-span-2">{msg}</p>}
           <button type="submit" className="hidden" />
         </form>
@@ -304,11 +329,12 @@ function ExamDetail({ id }: { id: number }) {
   const [tab, setTab] = useState<Tab>("key");
   if (error) return <ErrorPanel error={error} onRetry={reload} />;
   if (!exam) return <PageSkeleton stats={4} rows={4} />;
+  const finished = !!examStage(exam).next.finished;
   return (
     <>
       <PageHeader
         title={<span dir="auto" data-vt-target="exam-title" className="inline-block">{exam.name}</span>}
-        subtitle={<span><span data-vt-target="exam-sub" className="inline-block">{exam.template_name}</span> · {t("ex.nQuestions", { n: exam.question_count })} · <span className="mono">{exam.layout_id}</span>{exam.exam_date ? ` · ${exam.exam_date}` : ""}</span>}
+        subtitle={<span><span data-vt-target="exam-sub" className="inline-block">{exam.template_name}</span> · {t("ex.nQuestions", { n: exam.question_count })}{exam.exam_date ? ` · ${exam.exam_date}` : ""}</span>}
         actions={
           <>
             <FolderMover exam={exam} onMoved={(e) => setData(e)} />
@@ -321,8 +347,8 @@ function ExamDetail({ id }: { id: number }) {
               if (!(await confirm({ message: t("ex.deleteConfirm", { name: exam.name }), danger: true, ok: t("common.delete") }))) return;
               try { await api.exams.remove(id); navigate("/exams"); } catch (e) { toast("error", (e as Error).message); }
             }}><Trash2 /></Button>
-            <Button data-shortcut="exam.results" onClick={() => navigate(`/results/${id}`)}><BarChart3 />{t("ex.results")}</Button>
-            <Button data-shortcut="exam.scan" variant="primary" onClick={() => navigate(`/scan/${id}`)}><ScanLine />{t("ex.scanNow")}</Button>
+            <Button data-shortcut="exam.results" variant={finished ? "primary" : "secondary"} onClick={() => navigate(`/results/${id}`)}><BarChart3 />{t("ex.results")}</Button>
+            <Button data-shortcut="exam.scan" variant={finished ? "secondary" : "primary"} onClick={() => navigate(`/scan/${id}`)}><ScanLine />{t("ex.scanNow")}</Button>
           </>
         }
       />
@@ -365,6 +391,7 @@ function KeyEditor({ exam, onSaved }: { exam: Exam; onSaved: () => void }) {
   const record = useUndo();
   useUnsavedGuard(dirty);
   const saveRef = useCtrlS();
+  const clearKey = useClearKey(exam.id, () => { setPaste(""); setSavedAt(null); void reloadKey(); onSaved(); });
   useOnUndone(() => { setSavedAt(null); void reloadKey(); });
   useEffect(() => {
     if (data) {
@@ -425,6 +452,7 @@ function KeyEditor({ exam, onSaved }: { exam: Exam; onSaved: () => void }) {
     setDirty(false);
     setVersion(v);
   };
+  const hasKey = data.questions.some((q) => q.correct || (q.policy ?? "normal") !== "normal");
   const corrected = Object.values(key).filter((k) => k.policy !== "normal").length;
   const perCol = Math.ceil(qs.length / Math.min(4, Math.ceil(qs.length / 10)));
   const cols = Array.from({ length: Math.ceil(qs.length / perCol) }, (_, i) => qs.slice(i * perCol, (i + 1) * perCol));
@@ -432,6 +460,7 @@ function KeyEditor({ exam, onSaved }: { exam: Exam; onSaved: () => void }) {
     <Card>
       <CardHeader title={versions.length > 1 ? `${t("ex.tab.key")} — ${groupLabel(exam.key_by, version, t)}` : t("ex.tab.key")} description={t("ex.keyHint")}
         actions={<span className="flex items-center gap-3"><SaveState dirty={dirty} busy={busy} savedAt={savedAt} />
+          {hasKey && <Button variant="ghost" className="text-danger" disabled={busy} onClick={() => void clearKey(version, versions.length > 1 ? groupLabel(exam.key_by, version, t) : undefined)}><Eraser />{t("ex.clearKey")}</Button>}
           <Button variant="primary" disabled={!dirty || busy} onClick={save} title="Ctrl+S">{busy && <Spinner />}{t("ex.saveKey")}</Button></span>} />
       {versions.length > 1 && (
         <div className="flex flex-wrap items-center gap-3 border-b border-border px-5 py-3">
@@ -668,8 +697,10 @@ function PrintPanel({ exam }: { exam: Exam }) {
   const [personal, setPersonal] = useState(false);
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState<string>();
+  const sheet = useAsync(() => api.exams.sheetPreview(exam.id, 90), [exam.id, exam.name, exam.exam_date]);
   return (
-    <Card className="max-w-2xl">
+    <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,460px)]">
+    <Card>
       <CardHeader title={t("ex.tab.print")} description={t("ex.printHint")} />
       <div className="space-y-4 p-5 text-sm">
         <div className="rounded-lg border border-border p-3">
@@ -678,7 +709,7 @@ function PrintPanel({ exam }: { exam: Exam }) {
             ? (exam.enrolled ? t("exp.personalOn", { n: exam.enrolled }) : t("exp.personalNone"))
             : t("exp.personalHint")}</p>
         </div>
-        {!personal && <Field label={t("exp.copies")}><NumberInput className="h-9 w-32" value={copies} min={1} max={5000} step={1} onChange={(v) => setCopies(Math.max(1, Math.min(5000, Math.round(v))))} /></Field>}
+        {!personal && <Field label={t("exp.copies")} htmlFor="ps-copies"><NumberInput id="ps-copies" className="h-9 w-32" value={copies} min={1} max={5000} step={1} onChange={(v) => setCopies(Math.max(1, Math.min(5000, Math.round(v))))} /></Field>}
         <Switch label={t("exp.numbered")} checked={numbered} onChange={setNumbered} />
         <PrintVersionPicker letters={exam.sheet_versions ?? []} value={version} onChange={setVersion} />
         <p className="text-muted">{t("exp.printHint")}</p>
@@ -692,6 +723,14 @@ function PrintPanel({ exam }: { exam: Exam }) {
         {done && <p className="break-all text-xs text-success" dir="ltr">{done}</p>}
       </div>
     </Card>
+    <Card className="overflow-hidden">
+      <CardHeader title={t("exp.preview")} description={<>{t("exp.sheetCode")} <bdi className="mono">{exam.layout_id}</bdi></>} />
+      <div className="flex min-h-64 items-center justify-center bg-canvas p-4">
+        {sheet.data ? <img src={`data:image/png;base64,${sheet.data.png_base64}`} alt={t("exp.preview")} className="max-h-[70vh] max-w-full bg-white shadow" />
+          : sheet.error ? <p className="text-center text-sm text-muted">{(sheet.error as EngineError).code === "imported_sheet" ? t("imp.cannotPrint") : sheet.error.message}</p> : <Spinner />}
+      </div>
+    </Card>
+    </div>
   );
 }
 

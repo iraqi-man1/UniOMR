@@ -1,4 +1,4 @@
-import { FileImage, FileText, ArrowUpRight, Sparkles, Loader2, CheckCircle2, Check, Minus, Move, Plus, Building2, ClipboardList, FileStack, PenTool, ScanLine } from "lucide-react";
+import { FileImage, ArrowUpRight, Sparkles, Loader2, Check, Minus, Move, Plus, Building2, ClipboardList, FileStack, PenTool } from "lucide-react";
 import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { useArrangeDrag, useExitArrange, useFlip, useLongPress } from "@/lib/arrange";
 import { Badge } from "@/components/ui/misc";
@@ -61,26 +61,28 @@ function DemoCard() {
   );
 }
 
-const CARD_ORDER = ["exams", "stats", "quick", "review", "templates", "scans"] as const;
-/** The order every version up to 0.27 saved by itself: not a choice of the user. */
-const OLD_ORDER = "stats,templates,quick,scans,review";
+const CARD_ORDER = ["exams", "review", "quick", "stats", "templates", "scans"] as const;
+/** The menu already leads to these; they can be added back. */
+const HIDDEN: CardKey[] = ["templates", "scans"];
+/** The orders older versions saved by themselves: not a choice of the user. */
+const OLD_ORDERS = ["stats,templates,quick,scans,review", "exams,stats,templates,quick,scans,review", "exams,stats,quick,review,templates,scans"];
 type CardKey = (typeof CARD_ORDER)[number];
-const WIDE: CardKey[] = ["exams", "stats"];
+const WIDE: CardKey[] = ["exams", "review", "quick", "stats"];
 const CARD_TITLE: Record<CardKey, TKey> = { exams: "dash.yourExams", stats: "dash.card.stats", templates: "dash.recentTemplates", quick: "dash.quick", scans: "dash.card.scans", review: "dash.card.review" };
 
 /** The dashboard's cards. Press and hold one to arrange: cards jiggle, drag
  *  one onto another to swap places, the small button hides it; hidden cards
  *  come back from "Add card". Saved on this computer. */
-function DashboardCards({ cards }: { cards: Record<CardKey, ReactNode> }) {
+function DashboardCards({ cards }: { /** null = nothing to show now. */ cards: Record<CardKey, ReactNode> }) {
   const { t } = useI18n();
   const [state, setState] = useState<{ order: CardKey[]; hidden: CardKey[] }>(() => {
     try {
       const s = JSON.parse(localStorage.getItem("uniomr.dash") || "{}");
       const order = (s.order ?? []).filter((k: CardKey) => CARD_ORDER.includes(k));
-      if (order.join() === OLD_ORDER) return { order: [...CARD_ORDER], hidden: s.hidden ?? [] };
+      if (!s.order || (OLD_ORDERS.includes(order.join()) && !s.hidden?.length)) return { order: [...CARD_ORDER], hidden: [...HIDDEN] };
       return { order: [...(order.includes("exams") ? [] : ["exams" as const]), ...order, ...CARD_ORDER.filter((k) => k !== "exams" && !order.includes(k))], hidden: s.hidden ?? [] };
     } catch {
-      return { order: [...CARD_ORDER], hidden: [] };
+      return { order: [...CARD_ORDER], hidden: [...HIDDEN] };
     }
   });
   useEffect(() => { try { localStorage.setItem("uniomr.dash", JSON.stringify(state)); } catch { /* ignore */ } }, [state]);
@@ -96,7 +98,8 @@ function DashboardCards({ cards }: { cards: Record<CardKey, ReactNode> }) {
   const lp = useLongPress(useCallback((el: HTMLElement) => { setEditing(true); drag.start("dash", el.dataset.arrange!.split(":")[1]); }, [drag]));
   useFlip(ref, drag.dragKey, `${state.order.join()}|${state.hidden.join()}|${editing}`);
   useExitArrange(editing, ref, useCallback(() => setEditing(false), []));
-  const visible = state.order.filter((k) => !state.hidden.includes(k));
+  const visible = state.order.filter((k) => !state.hidden.includes(k) && cards[k] != null);
+  const halves = visible.filter((k) => !WIDE.includes(k)).length;
   return (
     <div ref={ref} className="mt-0">
       {editing && (
@@ -121,7 +124,7 @@ function DashboardCards({ cards }: { cards: Record<CardKey, ReactNode> }) {
               if (editing) { e.preventDefault(); drag.start("dash", k); } else lp.onPointerDown(e);
             }}
             onClickCapture={(e) => { if (editing || lp.consumed()) { e.preventDefault(); e.stopPropagation(); } }}
-            className={cn("u-press-ring relative rounded-xl", WIDE.includes(k) && "lg:col-span-2",
+            className={cn("u-press-ring relative rounded-xl", (WIDE.includes(k) || halves === 1) && "lg:col-span-2",
               editing && (drag.dragKey === k ? "z-10 scale-[1.02] shadow-2xl ring-2 ring-accent" : i % 2 ? "u-jiggle-b cursor-grab" : "u-jiggle cursor-grab"))}>
             {editing && (
               <button type="button" data-arrange-keep title={t("nav.hide")} onPointerDown={(e) => e.stopPropagation()}
@@ -145,6 +148,8 @@ function ExamsCard({ onNew, hasTemplates }: { onNew: () => void; hasTemplates: b
   const { data } = useAsync(() => api.exams.list(), []);
   const open = (data ?? []).filter((e) => e.status !== "closed");
   const recent = [...open].sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, 5);
+  // One main button on the page: the newest exam that still waits for something.
+  const main = recent.find((e) => !examStage(e).next.finished)?.id;
   return (
     <Card className="h-full">
       <CardHeader title={t("dash.yourExams")} description={recent.length ? t("dash.yourExamsHint") : undefined}
@@ -166,7 +171,7 @@ function ExamsCard({ onNew, hasTemplates }: { onNew: () => void; hasTemplates: b
                   </span>
                 </a>
                 <ExamSteps steps={s.steps} />
-                <Button size="sm" className="min-w-32" variant={s.next.finished ? "secondary" : "primary"} onClick={() => navigate(s.next.to)}>{t(s.next.label, { n: s.next.n ?? 0 })}</Button>
+                <Button size="sm" className="min-w-32" variant={e.id === main ? "primary" : "secondary"} onClick={() => navigate(s.next.to)}>{t(s.next.label, { n: s.next.n ?? 0 })}</Button>
               </li>
             );
           })}
@@ -229,12 +234,9 @@ export function DashboardPage() {
         quick: (
           <Card className="h-full">
             <CardHeader title={t("dash.quick")} />
-            <div className="grid gap-2 p-4 sm:grid-cols-2 [&_svg]:text-accent">
-              <Button className="h-11 justify-start" onClick={() => navigate("/scan")}><ScanLine />{t("dash.scanPapers")}</Button>
+            <div className="grid gap-2 p-4 sm:grid-cols-3 [&_svg]:text-accent">
               <Button className="h-11 justify-start" onClick={() => navigate("/templates?new")}><PenTool />{t("dash.newTemplate")}</Button>
               <Button className="h-11 justify-start" onClick={() => navigate("/templates?import")}><FileImage />{t("imp.button")}</Button>
-              <Button className="h-11 justify-start" onClick={() => navigate("/reports")}><FileText />{t("nav.reports")}</Button>
-              <Button className="h-11 justify-start" onClick={() => navigate("/profile")}><Building2 />{t("dash.editProfile")}</Button>
               <Button className="h-11 justify-start" disabled={demo.busy} onClick={() => void demo.run()}>{demo.busy ? <Loader2 className="animate-spin" /> : <Sparkles />}{t("demo.button")}</Button>
             </div>
           </Card>
@@ -258,12 +260,9 @@ export function DashboardPage() {
             )}
           </Card>
         ),
-        review: (
+        review: data.review_queue.length === 0 ? null : (
           <Card className="h-full">
             <CardHeader title={t("dash.card.review")} />
-            {data.review_queue.length === 0 ? (
-              <div className="flex items-center gap-3 px-5 py-6 text-sm text-success"><CheckCircle2 className="size-5" />{t("dash.reviewNone")}</div>
-            ) : (
               <ul className="u-stagger divide-y divide-border">
                 {data.review_queue.map((e) => (
                   <li key={e.id}>
@@ -275,7 +274,6 @@ export function DashboardPage() {
                   </li>
                 ))}
               </ul>
-            )}
           </Card>
         ),
       }} />

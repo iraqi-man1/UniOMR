@@ -94,7 +94,7 @@ function ScanBoard({ examId }: { examId: number }) {
   const { prefs: navPrefs } = useNavPrefs();
   const removePapers = (ids: number[]) => {
     setSelected(new Set());
-    undo.remove(ids, t("ux.papersDeleted", { n: ids.length }), t("ux.undo"), () => api.scan.remove(ids).then(() => papers.reload()));
+    undo.remove(ids, t("ux.papersDeleted", { n: ids.length }), t("ux.undo"), () => api.scan.remove(ids).then(() => { void papers.reload(); void exam.reload(); setGridTick((x) => x + 1); }));
   };
   const rows = (papers.data ?? []).filter((p) => !undo.hidden.has(p.id));
   const counts = useMemo(() => {
@@ -223,10 +223,11 @@ function ScanBoard({ examId }: { examId: number }) {
       <LearnedCard examId={examId} tick={gridTick} busy={progress} onReread={(ids) => void process(ids)} />
       {run && <LiveRun run={run} onStop={job.cancel} onClose={job.dismiss} onReview={() => { job.dismiss(); setView("grid"); }} />}
       {rows.length > 0 ? (
-        <Segmented className="mb-3" value={view} onChange={setView} options={[{ value: "grid", label: t("grid.viewGrid") }, { value: "list", label: t("grid.viewList") }]} />
+        <div className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-1"><Segmented value={view} onChange={setView} options={[{ value: "grid", label: t("grid.viewGrid") }, { value: "list", label: t("grid.viewList") }]} />
+          {view === "grid" && <span className="text-xs text-muted">{t("grid.hint")}</span>}</div>
       ) : <p className="text-xs text-muted">{t("sc.importHint")}</p>}
       {view === "grid" ? (
-        <AnswerGrid examId={examId} refreshKey={gridTick} onChanged={() => { void papers.reload(); }} />
+        <AnswerGrid examId={examId} refreshKey={gridTick} onChanged={() => { void papers.reload(); }} onRemove={(id) => removePapers([id])} hidden={undo.hidden as Set<number>} />
       ) : (
       <Card>
         <div className="flex flex-wrap gap-1 border-b border-border px-3 py-2">
@@ -250,7 +251,7 @@ function ScanBoard({ examId }: { examId: number }) {
               </thead>
               <tbody className="divide-y divide-border">
                 <VirtualRows items={shown} scrollRef={listRef} colSpan={7} estimate={58}>
-                  {(p) => <PaperLine key={p.id} p={p} examId={examId} checked={selected.has(p.id)} onCheck={(v) => setOne(p.id, v)}
+                  {(p) => <PaperLine key={p.id} p={p} examId={examId} checked={selected.has(p.id)} onCheck={(v) => setOne(p.id, v)} onRemove={() => removePapers([p.id])}
                     onDragStart={() => { const v = !selected.has(p.id); drag.current = v; setOne(p.id, v); }} onDragOver={() => { if (drag.current != null) setOne(p.id, drag.current); }}
                     onMenu={(e) => menu(e, [
                       { heading: p.full_name ?? p.file_name },
@@ -279,7 +280,7 @@ function ScanBoard({ examId }: { examId: number }) {
   );
 }
 
-function PaperLine({ p, examId, checked, onCheck, onDragStart, onDragOver, onMenu }: { p: PaperRow; examId: number; checked: boolean; onCheck: (v: boolean) => void;
+function PaperLine({ p, examId, checked, onCheck, onRemove, onDragStart, onDragOver, onMenu }: { onRemove: () => void; p: PaperRow; examId: number; checked: boolean; onCheck: (v: boolean) => void;
   onDragStart: () => void; onDragOver: () => void; onMenu: (e: React.MouseEvent) => void }) {
   const { t } = useI18n();
   const canReview = p.status !== "pending" && p.status !== "failed";
@@ -299,7 +300,8 @@ function PaperLine({ p, examId, checked, onCheck, onDragStart, onDragOver, onMen
         </div>
         {p.error_message && <div className="mt-0.5 text-danger">{engineText(p.error_message)}</div>}
       </td>
-      <td className="px-3 py-2 text-end">{canReview && <Button size="sm" variant={p.status === "needs_review" ? "primary" : "ghost"} onClick={() => navigate(`/scan/${examId}/review/${p.id}`)}>{t("sc.review")}<ChevronRight className="rtl:rotate-180" /></Button>}</td>
+      <td className="whitespace-nowrap px-3 py-2 text-end">{canReview && <Button size="sm" variant={p.status === "needs_review" ? "primary" : "ghost"} onClick={() => navigate(`/scan/${examId}/review/${p.id}`)}>{t("sc.review")}<ChevronRight className="rtl:rotate-180" /></Button>}
+        <Button size="icon" variant="ghost" className="ms-1 size-8 align-middle text-muted hover:text-danger" title={t("grid.deletePaper")} aria-label={`${t("grid.deletePaper")}: ${p.full_name ?? p.file_name}`} onClick={onRemove}><Trash2 /></Button></td>
     </tr>
   );
 }

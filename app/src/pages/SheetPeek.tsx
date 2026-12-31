@@ -23,7 +23,7 @@ export function loadPaper(id: number): Promise<PaperDetail> {
 /** Forget a paper after its answers changed on the server. */
 export function forgetPaper(id: number) { cache.delete(id); }
 
-export type PeekFocus = { kind: "q"; q: number } | { kind: "id" };
+export type PeekFocus = { kind: "q"; q: number } | { kind: "id" } | { kind: "page" };
 
 /** The student's own sheet, zoomed to the selected question (or the ID
  *  grid), with the current answer circled. Click "full page" to see it all. */
